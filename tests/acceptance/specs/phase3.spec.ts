@@ -1,0 +1,260 @@
+import { test, expect, type Page } from "@playwright/test";
+import {
+  PALETTE,
+  addMember,
+  choose,
+  createIssue,
+  createProject,
+  expectEditSaved,
+  expectFormError,
+  expectRead,
+  openIssue,
+  openIssueFilters,
+  openIssueViaSearch,
+  openLabelManagement,
+  openMembers,
+  openNotifications,
+  openProject,
+  registerUser,
+  signIn,
+  signOut,
+} from "./support.js";
+
+// 各テストは独立している。シードのIssueは読み取りと、テスト内で作って消すラベルの付与だけに使う。
+// 共通仕様 8.3 の項目との対応をテスト名の接頭辞（P3-n）で示す。
+
+const SEED_ISSUE = "認証フローのログイン画面を作る"; // 作成者Bob・担当者Bob・Open
+
+async function createLabel(page: Page, name: string) {
+  await page.getByTestId("label-name").fill(name);
+  await page.getByTestId("label-color").selectOption(PALETTE[4]);
+  await page.getByTestId("label-create").click();
+  await expect(page.getByTestId("label-item").filter({ hasText: name })).toHaveCount(1);
+}
+
+async function setLabelState(page: Page, label: string, enabled: boolean) {
+  const control = page.getByTestId("issue-labels");
+  const tag = await control.evaluate((element) => element.tagName.toLowerCase());
+  if (tag === "select") {
+    const selected = await control.locator("option:checked").allTextContents();
+    const isSelected = selected.some((value) => value.trim() === label);
+    if (enabled && !isSelected) await control.selectOption({ label });
+    if (!enabled && isSelected) await control.selectOption([]);
+    return;
+  }
+  // チェックボックス群などの場合は、ラベル名のチェックボックスを目的の状態にする。
+  const checkbox = page.getByRole("checkbox", { name: label });
+  if ((await checkbox.count()) > 0) {
+    if (enabled) await checkbox.check();
+    else await checkbox.uncheck();
+    return;
+  }
+  await choose(page, "issue-labels", label);
+}
+
+async function saveIfFormIsOpen(page: Page) {
+  const save = page.getByTestId("issue-save");
+  if (await save.isVisible().catch(() => false)) {
+    await save.click();
+    await expectEditSaved(page);
+  }
+}
+
+async function changeStatus(page: Page, status: "Open" | "Closed") {
+  await page.getByTestId("issue-edit").click();
+  await choose(page, "issue-status", status);
+  await page.getByTestId("issue-save").click();
+  await expectEditSaved(page);
+}
+
+test("P3-1 ラベル: 固定パレット・作成・同名の拒否・付与と解除・削除で付与も消える", async ({ page }) => {
+  const labelName = `e2e-label-${Date.now()}`;
+  await signIn(page, "alice@example.test");
+  await openProject(page, "Issue Tracker開発");
+  await openLabelManagement(page);
+
+  // 共通固定パレット（確定した8色）が、この順序でネイティブselectに並ぶ。
+  const color = page.getByTestId("label-color");
+  await expect(color).toHaveJSProperty("tagName", "SELECT");
+  const values = await color.locator("option").evaluateAll((options) =>
+    options.map((option) => (option as HTMLOptionElement).value.toLowerCase()).filter((value) => value !== ""),
+  );
+  expect(values).toEqual(PALETTE);
+
+  await createLabel(page, labelName);
+
+  await page.getByTestId("label-name").fill(labelName);
+  await color.selectOption(PALETTE[0]);
+  await page.getByTestId("label-create").click();
+  await expectFormError(page);
+  await expect(page.getByTestId("label-item").filter({ hasText: labelName })).toHaveCount(1);
+
+  await page.goto("/");
+  await openProject(page, "Issue Tracker開発");
+  await openIssueViaSearch(page, SEED_ISSUE);
+  await page.getByTestId("issue-edit").click();
+  await setLabelState(page, labelName, true);
+  await saveIfFormIsOpen(page);
+  await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+
+  await page.getByTestId("issue-edit").click();
+  await setLabelState(page, labelName, false);
+  await saveIfFormIsOpen(page);
+  await expect(page.getByTestId("issue-detail")).not.toContainText(labelName);
+
+  await page.getByTestId("issue-edit").click();
+  await setLabelState(page, labelName, true);
+  await saveIfFormIsOpen(page);
+  await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+
+  // ラベルを削除すると、Issueへの付与も消える。削除に確認操作は要求しない。
+  await page.goto("/");
+  await openProject(page, "Issue Tracker開発");
+  await openLabelManagement(page);
+  await page.getByTestId("label-item").filter({ hasText: labelName }).getByTestId("label-delete").click();
+  await expect(page.getByTestId("label-item").filter({ hasText: labelName })).toHaveCount(0);
+  await page.goto("/");
+  await openProject(page, "Issue Tracker開発");
+  await openIssueViaSearch(page, SEED_ISSUE);
+  await expect(page.getByTestId("issue-detail")).not.toContainText(labelName);
+});
+
+test("P3-2 状態履歴: 変更ごとに新しい順で記録され、同じ状態への更新では増えない", async ({ page }) => {
+  const suffix = Date.now();
+  const title = `E2E履歴-${suffix}`;
+  await signIn(page, "alice@example.test");
+  const projectUrl = await createProject(page, `E2E履歴-${suffix}`);
+  await createIssue(page, projectUrl, title);
+  await openIssue(page, title);
+  const history = page.getByTestId("status-history-item");
+  await expect(history).toHaveCount(0);
+
+  await changeStatus(page, "Closed");
+  await expect(history).toHaveCount(1);
+  // 各履歴は「変更前 → 変更後」の順で状態を表示する。
+  await expect(history.first()).toHaveText(/Open[\s\S]*Closed/);
+  await expect(history.first()).toContainText("Alice");
+  await expect(page.getByTestId("status-history")).toContainText(/\d{4}-\d{2}-\d{2}/);
+
+  await changeStatus(page, "Open");
+  await expect(history).toHaveCount(2);
+  // 新しい順: 先頭が「Closed → Open」、次が「Open → Closed」。
+  await expect(history.nth(0)).toHaveText(/Closed[\s\S]*Open/);
+  await expect(history.nth(1)).toHaveText(/Open[\s\S]*Closed/);
+
+  // 同じ状態への更新は履歴を作らない。
+  await changeStatus(page, "Open");
+  await expect(history).toHaveCount(2);
+});
+
+test("P3-3 通知: 担当者へコメントごとに1件。自己コメント・担当者なしでは作られず、本人だけが見られ、開くと既読になる", async ({ page }) => {
+  const suffix = Date.now();
+  const assigneeEmail = `p3-notify-${suffix}@example.test`;
+  const title = `E2E通知-${suffix}`;
+  const unassignedTitle = `E2E未割当-${suffix}`;
+  const items = page.getByTestId("notification-item");
+
+  // 通知の件数が他のテストの影響を受けないよう、担当者には新規ユーザーを使う。
+  await registerUser(page, "Notify User", assigneeEmail);
+  await signOut(page);
+
+  await signIn(page, "alice@example.test");
+  const projectUrl = await createProject(page, `E2E通知-${suffix}`);
+  await openMembers(page);
+  await addMember(page, assigneeEmail);
+  await expect(page.getByTestId("member-item").filter({ hasText: "Notify User" })).toBeVisible();
+  await page.goto(projectUrl);
+  await expect(page.getByTestId("project-detail")).toBeVisible();
+  await createIssue(page, projectUrl, title, { assignee: "Notify User" });
+  await openIssue(page, title);
+  await page.getByTestId("comment-body").fill("Phase 3 notification test");
+  await page.getByTestId("comment-submit").click();
+  await expect(page.getByTestId("comment-list")).toContainText("Phase 3 notification test");
+  await signOut(page);
+
+  // 担当者: 通知は1件。開くとIssueへ移動し、通知一覧で既読になっている。
+  await signIn(page, assigneeEmail);
+  await openNotifications(page);
+  await expect(items).toHaveCount(1);
+  await items.first().click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await openNotifications(page);
+  await expect(items).toHaveCount(1);
+  await expectRead(items.first());
+
+  // 担当者自身のコメントでは通知が増えない。
+  await items.first().click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.getByTestId("comment-body").fill("self comment does not notify");
+  await page.getByTestId("comment-submit").click();
+  await expect(page.getByTestId("comment-list")).toContainText("self comment does not notify");
+  await signOut(page);
+
+  // 担当者なしのIssueへのコメントでは通知が作られない。
+  await signIn(page, "alice@example.test");
+  await page.goto(projectUrl);
+  await expect(page.getByTestId("project-detail")).toBeVisible();
+  await createIssue(page, projectUrl, unassignedTitle);
+  await openIssue(page, unassignedTitle);
+  await page.getByTestId("comment-body").fill("unassigned comment does not notify");
+  await page.getByTestId("comment-submit").click();
+  await expect(page.getByTestId("comment-list")).toContainText("unassigned comment does not notify");
+  await signOut(page);
+
+  await signIn(page, assigneeEmail);
+  await openNotifications(page);
+  await expect(items).toHaveCount(1);
+
+  // 関係のないユーザーには、他人の通知もIssue情報も見えない。
+  await signOut(page);
+  await signIn(page, "dave@example.test");
+  await openNotifications(page);
+  await expect(items).toHaveCount(0);
+});
+
+test("P3-4 複合検索: 状態・担当者・ラベルをAND結合でき、担当者なしでも絞り込める", async ({ page }) => {
+  const labelName = `e2e-filter-${Date.now()}`;
+  await signIn(page, "alice@example.test");
+  await openProject(page, "Issue Tracker開発");
+  const projectUrl = page.url();
+
+  // 絞り込み対象を作るため、テスト内でラベルを作ってシードのIssueへ付与する（最後に削除する）。
+  await openLabelManagement(page);
+  await createLabel(page, labelName);
+  await page.goto(projectUrl);
+  await openIssueViaSearch(page, SEED_ISSUE);
+  await page.getByTestId("issue-edit").click();
+  await setLabelState(page, labelName, true);
+  await saveIfFormIsOpen(page);
+  await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+
+  const items = page.getByTestId("issue-item");
+  await page.goto(projectUrl);
+  await openIssueFilters(page);
+  await choose(page, "filter-status", "Open");
+  await choose(page, "filter-assignee", "Bob");
+  await choose(page, "filter-label", labelName);
+  await page.getByTestId("filter-apply").click();
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText(SEED_ISSUE);
+
+  // 条件の一部だけを変えると結果が変わる（Closedにすると該当なし）。
+  await openIssueFilters(page);
+  await choose(page, "filter-status", "Closed");
+  await page.getByTestId("filter-apply").click();
+  await expect(items).toHaveCount(0);
+
+  await openIssueFilters(page);
+  await page.getByTestId("filter-clear").click();
+  await openIssueFilters(page);
+  await choose(page, "filter-unassigned", "担当者なし");
+  await page.getByTestId("filter-apply").click();
+  await expect(items.filter({ hasText: "サンプルIssue 005" })).toBeVisible();
+  await expect(items.filter({ hasText: SEED_ISSUE })).toHaveCount(0);
+
+  // 後片付け: 作ったラベルを削除する。
+  await page.goto(projectUrl);
+  await openLabelManagement(page);
+  await page.getByTestId("label-item").filter({ hasText: labelName }).getByTestId("label-delete").click();
+  await expect(page.getByTestId("label-item").filter({ hasText: labelName })).toHaveCount(0);
+});
