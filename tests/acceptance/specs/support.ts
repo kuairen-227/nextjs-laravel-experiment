@@ -58,6 +58,11 @@ export async function choose(page: Page, testId: string, label: string) {
     await control.selectOption({ label });
     return;
   }
+  const type = await control.getAttribute("type");
+  if (tag === "input" && type === "checkbox") {
+    await control.check();
+    return;
+  }
 
   await control.click();
   const choice = page.getByRole("option", { name: label }).or(
