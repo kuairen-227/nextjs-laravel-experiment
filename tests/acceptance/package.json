@@ -1,0 +1,13 @@
+{
+  "name": "issue-tracker-shared-acceptance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:phase1": "node run-phase.mjs 1",
+    "test:phase2": "node run-phase.mjs 2",
+    "test:phase3": "node run-phase.mjs 3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
