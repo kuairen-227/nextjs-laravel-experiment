@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openProject, openIssue, password, signIn, signOut } from "./support.js";
+import { choose, openProject, openIssue, signIn, signOut } from "./support.js";
 
 test("Phase 2: membership, assignment, comments, pagination, search, and isolation", async ({ page }) => {
   await signIn(page, "alice@example.test");
@@ -17,6 +17,7 @@ test("Phase 2: membership, assignment, comments, pagination, search, and isolati
   await expect(page.getByTestId("issue-list")).not.toContainText("別プロジェクト");
 
   await openProject(page, "チーム改善");
+  const projectUrl = page.url();
   await page.getByTestId("member-email").fill("charlie@example.test");
   await page.getByTestId("member-add").click();
   const charlie = page.getByTestId("member-item").filter({ hasText: "Charlie" });
@@ -26,32 +27,31 @@ test("Phase 2: membership, assignment, comments, pagination, search, and isolati
   await page.getByTestId("issue-create").click();
   await page.getByTestId("issue-title").fill(title);
   await page.getByTestId("issue-description").fill("Assignment and comment acceptance");
-  await page.getByTestId("issue-assignee").selectOption({ label: "Charlie" });
+  await choose(page, "issue-assignee", "Charlie");
   await page.getByTestId("issue-save").click();
   await openIssue(page, title);
   const issueUrl = page.url();
   await page.getByTestId("comment-body").fill("Aliceのコメント");
   await page.getByTestId("comment-submit").click();
   await expect(page.getByTestId("comment-list")).toContainText("Aliceのコメント");
-  const projectUrl = (await page.evaluate(() => {
-    const item = [...document.querySelectorAll('[data-testid="project-item"]')]
-      .find((el) => el.textContent?.includes("チーム改善"));
-    return item?.querySelector("a")?.getAttribute("href");
-  })) ?? "";
 
   await signOut(page);
   await signIn(page, "bob@example.test");
-  await page.goto(projectUrl || "/");
-  await expect(page.getByTestId("project-list")).toContainText("チーム改善");
+  await page.goto(projectUrl);
+  await expect(page.getByRole("heading", { name: "チーム改善" })).toBeVisible();
   await page.goto(issueUrl);
-  await expect(page.getByTestId("issue-list").or(page.getByTestId("issue-title"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.getByTestId("comment-body").fill("Bobのコメント");
+  await page.getByTestId("comment-submit").click();
+  await expect(page.getByTestId("comment-list")).toContainText("Bobのコメント");
 
   await signOut(page);
   await signIn(page, "alice@example.test");
-  await page.goto(projectUrl || "/");
+  await page.goto(projectUrl);
   await expect(page.getByTestId("member-list")).toBeVisible();
   await page.getByTestId("member-item").filter({ hasText: "Charlie" }).getByTestId("member-remove").click();
   await page.goto(issueUrl);
+  await page.getByTestId("issue-edit").click();
   await expect(page.getByTestId("issue-assignee")).toHaveValue("");
 
   await signOut(page);
