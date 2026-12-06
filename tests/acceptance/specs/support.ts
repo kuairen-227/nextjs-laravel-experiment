@@ -43,6 +43,30 @@ export async function openProject(page: Page, name: string) {
   await expect(page.getByRole("heading", { name })).toBeVisible();
 }
 
+export async function openIssueSearch(page: Page) {
+  const search = page.getByTestId("issue-search");
+  if (!(await search.isVisible().catch(() => false))) {
+    await page.getByTestId("issue-search-open").click();
+  }
+  await expect(search).toBeVisible();
+}
+
+export async function openIssueFilters(page: Page) {
+  const filters = page.getByTestId("filter-status");
+  if (!(await filters.isVisible().catch(() => false))) {
+    await page.getByTestId("filter-open").click();
+  }
+  await expect(filters).toBeVisible();
+}
+
+export async function openLabelManagement(page: Page) {
+  const labelName = page.getByTestId("label-name");
+  if (!(await labelName.isVisible().catch(() => false))) {
+    await page.getByTestId("label-management-open").click();
+  }
+  await expect(labelName).toBeVisible();
+}
+
 export async function openMembers(page: Page) {
   const entry = page.getByTestId("project-members-open");
   if (await entry.isVisible().catch(() => false)) await entry.click();
