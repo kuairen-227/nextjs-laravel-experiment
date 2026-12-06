@@ -25,6 +25,8 @@ import {
 async function search(page: import("@playwright/test").Page, query: string) {
   await page.getByTestId("issue-search").fill(query);
   await page.getByTestId("issue-search-submit").click();
+  // 通信が落ち着くまで待つ。前の検索が処理中のまま次の検索語を入力すると、古い結果が後から表示を上書きしうる。
+  await page.waitForLoadState("networkidle");
 }
 
 test("P2-1 検索とページネーション: AND・大文字小文字・記号・説明文・0件・1ページ20件・条件の維持", async ({ page }) => {

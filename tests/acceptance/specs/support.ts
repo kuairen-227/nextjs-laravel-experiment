@@ -45,17 +45,18 @@ export async function openProject(page: Page, name: string) {
 
 export async function openIssueSearch(page: Page) {
   const search = page.getByTestId("issue-search");
-  if (!(await search.isVisible().catch(() => false))) {
-    await page.getByTestId("issue-search-open").click();
-  }
+  const entry = page.getByTestId("issue-search-open");
+  await expect(search.or(entry).first()).toBeVisible();
+  if (!(await search.isVisible().catch(() => false))) await entry.click();
   await expect(search).toBeVisible();
 }
 
 export async function openIssueFilters(page: Page) {
   const filters = page.getByTestId("filter-status");
-  if (!(await filters.isVisible().catch(() => false))) {
-    await page.getByTestId("filter-open").click();
-  }
+  const entry = page.getByTestId("filter-open");
+  // 描画待ち: 入口か絞り込み項目のどちらかが現れてから判定する（再描画中の即時判定による競合を避ける）。
+  await expect(filters.or(entry).first()).toBeVisible();
+  if (!(await filters.isVisible().catch(() => false))) await entry.click();
   await expect(filters).toBeVisible();
 }
 
