@@ -1,0 +1,343 @@
+{
+  "phase1": {
+    "phase": 1,
+    "projects": [
+      {
+        "owner": "alice",
+        "members": [
+          "alice"
+        ],
+        "issues": [
+          {
+            "description": "ログイン画面",
+            "id": "issue-001",
+            "title": "認証画面を作る",
+            "status": "Open"
+          },
+          {
+            "description": "セットアップ説明",
+            "id": "issue-002",
+            "title": "READMEを更新する",
+            "status": "Closed"
+          }
+        ],
+        "name": "Issue Tracker開発",
+        "id": "project-main",
+        "description": "比較実験用"
+      },
+      {
+        "owner": "dave",
+        "members": [
+          "dave"
+        ],
+        "issues": [
+          {
+            "description": "別Projectにも同じ検索語を置く",
+            "id": "other-001",
+            "title": "認証フローの文書を作る",
+            "status": "Open"
+          }
+        ],
+        "name": "別プロジェクト",
+        "id": "project-other",
+        "description": "越境確認用"
+      }
+    ],
+    "users": [
+      {
+        "email": "alice@example.test",
+        "id": "alice",
+        "password": "DemoPass123!",
+        "name": "Alice"
+      },
+      {
+        "email": "dave@example.test",
+        "id": "dave",
+        "password": "DemoPass123!",
+        "name": "Dave"
+      }
+    ]
+  },
+  "notes": [
+    "固定開発用資格情報。実運用データに使用しない。",
+    "各実装は同一の論理データを作成し、保存時はパスワードをハッシュ化する。",
+    "Phase 2のfixtureはPhase 1からの累積データを表す。",
+    "Phase 3開始時はPhase 2のfixtureを使い、履歴の遡及生成は行わない。"
+  ],
+  "phase2": {
+    "phase": 2,
+    "projects": [
+      {
+        "owner": "alice",
+        "members": [
+          "alice",
+          "bob",
+          "charlie"
+        ],
+        "issues": [
+          {
+            "title": "認証フローのログイン画面を作る",
+            "createdBy": "bob",
+            "description": "認証フローとセッションを実装する",
+            "id": "issue-001",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "認証フローのエラー表示を確認する",
+            "createdBy": "bob",
+            "description": "比較用データ 002",
+            "id": "issue-002",
+            "status": "Open",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 003",
+            "createdBy": "charlie",
+            "description": "比較用データ 003",
+            "id": "issue-003",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 004",
+            "createdBy": "bob",
+            "description": "比較用データ 004",
+            "id": "issue-004",
+            "status": "Closed",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 005",
+            "createdBy": "bob",
+            "description": "比較用データ 005",
+            "id": "issue-005",
+            "status": "Open",
+            "assignee": null
+          },
+          {
+            "title": "サンプルIssue 006",
+            "createdBy": "charlie",
+            "description": "比較用データ 006",
+            "id": "issue-006",
+            "status": "Open",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 007",
+            "createdBy": "bob",
+            "description": "比較用データ 007",
+            "id": "issue-007",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 008",
+            "createdBy": "bob",
+            "description": "比較用データ 008",
+            "id": "issue-008",
+            "status": "Closed",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 009",
+            "createdBy": "charlie",
+            "description": "比較用データ 009",
+            "id": "issue-009",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 010",
+            "createdBy": "bob",
+            "description": "比較用データ 010",
+            "id": "issue-010",
+            "status": "Open",
+            "assignee": null
+          },
+          {
+            "title": "サンプルIssue 011",
+            "createdBy": "bob",
+            "description": "比較用データ 011",
+            "id": "issue-011",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 012",
+            "createdBy": "charlie",
+            "description": "比較用データ 012",
+            "id": "issue-012",
+            "status": "Closed",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 013",
+            "createdBy": "bob",
+            "description": "比較用データ 013",
+            "id": "issue-013",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 014",
+            "createdBy": "bob",
+            "description": "比較用データ 014",
+            "id": "issue-014",
+            "status": "Open",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 015",
+            "createdBy": "charlie",
+            "description": "比較用データ 015",
+            "id": "issue-015",
+            "status": "Open",
+            "assignee": null
+          },
+          {
+            "title": "サンプルIssue 016",
+            "createdBy": "bob",
+            "description": "比較用データ 016",
+            "id": "issue-016",
+            "status": "Closed",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 017",
+            "createdBy": "bob",
+            "description": "比較用データ 017",
+            "id": "issue-017",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 018",
+            "createdBy": "charlie",
+            "description": "比較用データ 018",
+            "id": "issue-018",
+            "status": "Open",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 019",
+            "createdBy": "bob",
+            "description": "比較用データ 019",
+            "id": "issue-019",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 020",
+            "createdBy": "bob",
+            "description": "比較用データ 020",
+            "id": "issue-020",
+            "status": "Closed",
+            "assignee": null
+          },
+          {
+            "title": "サンプルIssue 021",
+            "createdBy": "charlie",
+            "description": "比較用データ 021",
+            "id": "issue-021",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 022",
+            "createdBy": "bob",
+            "description": "比較用データ 022",
+            "id": "issue-022",
+            "status": "Open",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 023",
+            "createdBy": "bob",
+            "description": "比較用データ 023",
+            "id": "issue-023",
+            "status": "Open",
+            "assignee": "bob"
+          },
+          {
+            "title": "サンプルIssue 024",
+            "createdBy": "charlie",
+            "description": "比較用データ 024",
+            "id": "issue-024",
+            "status": "Closed",
+            "assignee": "charlie"
+          },
+          {
+            "title": "サンプルIssue 025",
+            "createdBy": "bob",
+            "description": "比較用データ 025",
+            "id": "issue-025",
+            "status": "Open",
+            "assignee": null
+          }
+        ],
+        "name": "Issue Tracker開発",
+        "id": "project-main",
+        "description": "複数メンバー・ページネーション検証"
+      },
+      {
+        "owner": "dave",
+        "members": [
+          "dave"
+        ],
+        "issues": [
+          {
+            "title": "認証フローの検索対象を確認する",
+            "createdBy": "dave",
+            "description": "同じ検索語を別Projectに置く",
+            "id": "other-001",
+            "status": "Open",
+            "assignee": null
+          }
+        ],
+        "name": "別プロジェクト",
+        "id": "project-other",
+        "description": "検索のProject境界確認"
+      },
+      {
+        "id": "project-team-work",
+        "name": "チーム改善",
+        "description": "複数Project参加の検証",
+        "owner": "alice",
+        "members": [
+          "alice",
+          "bob"
+        ],
+        "issues": []
+      }
+    ],
+    "users": [
+      {
+        "email": "alice@example.test",
+        "id": "alice",
+        "password": "DemoPass123!",
+        "name": "Alice"
+      },
+      {
+        "email": "bob@example.test",
+        "id": "bob",
+        "password": "DemoPass123!",
+        "name": "Bob"
+      },
+      {
+        "email": "charlie@example.test",
+        "id": "charlie",
+        "password": "DemoPass123!",
+        "name": "Charlie"
+      },
+      {
+        "email": "dave@example.test",
+        "id": "dave",
+        "password": "DemoPass123!",
+        "name": "Dave"
+      }
+    ]
+  },
+  "formatVersion": 1
+}
+
