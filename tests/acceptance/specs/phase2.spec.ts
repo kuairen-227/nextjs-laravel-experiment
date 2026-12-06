@@ -46,11 +46,27 @@ test("P2-1 検索とページネーション: AND・大文字小文字・記号�
   await expect(items).toHaveCount(20);
   expect(await itemIds(page, "issue-item")).toEqual(firstPage);
 
-  // 複数語はAND。別プロジェクトのIssueは混ざらない。
+  // 複数語はAND。両方の語を含むIssueだけが残る。
   await search(page, "認証フロー ログイン画面");
   await expect(items).toHaveCount(1);
   await expect(page.getByTestId("issue-list")).toContainText("認証フローのログイン画面を作る");
-  await expect(page.getByTestId("issue-list")).not.toContainText("認証フローの検索対象を確認する");
+
+  // 別Project側には検索語の両方に一致するIssueがある。Daveでは見え、AliceのProject検索では見えない。
+  await signOut(page);
+  await signIn(page, "dave@example.test");
+  await openProject(page, "別プロジェクト");
+  await openIssueSearch(page);
+  await search(page, "認証フロー 同じ検索語");
+  await expect(items).toHaveCount(1);
+  await expect(page.getByTestId("issue-list")).toContainText("認証フローの検索対象を確認する");
+
+  await signOut(page);
+  await signIn(page, "alice@example.test");
+  await openProject(page, "Issue Tracker開発");
+  await openIssueSearch(page);
+  await search(page, "認証フロー 同じ検索語");
+  await expect(items).toHaveCount(0);
+  await expect(page.getByTestId("empty-state")).toBeVisible();
 
   // 説明文も検索対象。大文字小文字は区別しない。
   await search(page, "比較用データ 003");
@@ -252,4 +268,24 @@ test("P2-6 並び順: 更新で先頭に来る。コメントでは並びが変�
   await expect(page.getByTestId("project-detail")).toBeVisible();
   await expect(items).toHaveCount(2);
   expect(await itemIds(page, "issue-item")).toEqual(orderBefore);
+});
+test("P2-7 検索: コメント本文だけにある語は検索結果に含めない", async ({ page }) => {
+  const suffix = Date.now();
+  const projectName = `E2Eコメント検索-${suffix}`;
+  const title = `通常の検索対象-${suffix}`;
+  const commentOnly = `comment-only-token-${suffix}`;
+
+  await signIn(page, "alice@example.test");
+  const projectUrl = await createProject(page, projectName);
+  await createIssue(page, projectUrl, title, { description: "説明にも検索語は含めない" });
+  await openIssue(page, title);
+  await page.getByTestId("comment-body").fill(commentOnly);
+  await page.getByTestId("comment-submit").click();
+  await expect(page.getByTestId("comment-list")).toContainText(commentOnly);
+
+  await page.goto(projectUrl);
+  await openIssueSearch(page);
+  await search(page, commentOnly);
+  await expect(page.getByTestId("issue-item")).toHaveCount(0);
+  await expect(page.getByTestId("empty-state")).toBeVisible();
 });
