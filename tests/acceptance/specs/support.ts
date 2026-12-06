@@ -109,6 +109,15 @@ export async function expectIssueSaved(page: Page, title: string) {
   await expect(result.first()).toBeVisible();
 }
 
+export async function expectUnavailable(page: Page, testId: string) {
+  const control = page.getByTestId(testId);
+  if (await control.isVisible().catch(() => false)) {
+    await expect(control).toBeDisabled();
+  } else {
+    await expect(control).toBeHidden();
+  }
+}
+
 export async function expectFormError(page: Page) {
   await expect(page.getByTestId("form-error")).toBeVisible();
 }
