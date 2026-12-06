@@ -15,7 +15,9 @@
 | 1 | `issue-list`, `issue-item`, `issue-detail`, `issue-create`, `issue-title`, `issue-description`, `issue-status`, `issue-save`, `issue-edit`, `issue-delete`, `issue-delete-confirm`, `issue-delete-cancel` | Issue一覧・作成・編集・削除 |
 | 1 | `form-error`, `empty-state`, `not-found` | 共通状態表示 |
 | 2 | `project-members-open`, `member-list`, `member-email`, `member-add`, `member-item`, `member-remove` | プロジェクトメンバー管理への入口と操作 |
-| 2 | `issue-assignee`, `issue-search`, `issue-search-submit`, `issue-pagination`, `issue-page-next`, `issue-page-previous` | 担当・検索・ページ移動 |
+| 2 | `issue-assignee`, `issue-search-open`, `issue-search`, `issue-search-submit`, `issue-pagination`, `issue-page-next`, `issue-page-previous` | 担当・検索・ページ移動 |
+| 3 | `filter-open` | Phase 3複合検索への入口（絞り込み項目が最初から表示されていない場合） |
+| 3 | `label-management-open` | ラベル管理への入口（ラベル操作が最初から表示されていない場合） |
 | 2 | `comment-list`, `comment-body`, `comment-submit` | コメント |
 | 3 | `label-list`, `label-item`, `label-name`, `label-color`, `label-create`, `label-delete`, `issue-labels` | ラベル管理・Issueラベル |
 | 3 | `status-history`, `status-history-item` | 状態履歴 |
@@ -29,7 +31,7 @@
 - 各 `issue-item` を操作するとIssue詳細が表示され、`issue-detail` は詳細画面に表示する。
 - プロジェクト名とIssueタイトルは、それぞれの詳細画面で見出しとして表示する。
 - メンバー管理がプロジェクト詳細とは別画面の場合、`project-members-open` から到達できる。ログインユーザーが管理できない場合も、オーナー専用の入口を表示しないか、アクセス不可を明示する。
-- Issue作成・編集、検索・絞り込みは別画面または同じ画面のどちらでもよい。プロジェクト詳細の同じ画面に集約する必要はない。別画面の場合は、プロジェクトのコンテキストを保って操作できること。
+- Issue作成・編集、検索・絞り込み、ラベル管理は別画面または同じ画面のどちらでもよい。Issue作成・編集は各 `issue-create` / `issue-edit` 操作からフォームに進めること。検索条件が最初から表示されていない場合は `issue-search-open`、Phase 3の絞り込みが最初から表示されていない場合は `filter-open` から到達できること。ラベル管理が別画面の場合は `label-management-open` から到達できること。別画面でもプロジェクトのコンテキストを保つこと。
 - 通知一覧の入口はナビゲーション等に設け、`notification-open` を付ける。`notification-read` という専用ボタンは要求しない。通知を開く操作で既読化する仕様を満たせばよい。
 - 空のプロジェクト一覧では `project-list` と `empty-state` を同時に表示する。`empty-state` は次に可能な操作も案内する。Issue一覧の検索結果が0件の場合にも表示する。
 - 削除確認はダイアログでも別画面でもよいが、確定・取消の操作を区別できること。
