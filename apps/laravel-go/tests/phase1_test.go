@@ -101,7 +101,7 @@ func (s *Phase1Suite) TestIssueCrudAndScoping() {
 	p1, _ := services.CreateProject(alice.ID, "P1", "")
 	p2, _ := services.CreateProject(alice.ID, "P2", "")
 
-	i, errs := services.CreateIssue(p1.ID, alice.ID, " Title ", "", "")
+	i, errs := services.CreateIssue(p1.ID, alice.ID, " Title ", "", "", "")
 	s.Require().False(errs.Any())
 	s.Equal("Title", i.Title)
 	s.Equal(models.StatusOpen, i.Status)
@@ -109,26 +109,26 @@ func (s *Phase1Suite) TestIssueCrudAndScoping() {
 
 	s.Nil(services.GetIssue(p2.ID, i.ID), "issue is not reachable through another project")
 
-	_, errs = services.CreateIssue(p1.ID, alice.ID, "   ", "", "Open")
+	_, errs = services.CreateIssue(p1.ID, alice.ID, "   ", "", "Open", "")
 	s.Contains(errs, "title")
-	_, errs = services.CreateIssue(p1.ID, alice.ID, strings.Repeat("a", 201), "", "Open")
+	_, errs = services.CreateIssue(p1.ID, alice.ID, strings.Repeat("a", 201), "", "Open", "")
 	s.Contains(errs, "title")
-	_, errs = services.CreateIssue(p1.ID, alice.ID, "t", strings.Repeat("a", 5001), "Open")
+	_, errs = services.CreateIssue(p1.ID, alice.ID, "t", strings.Repeat("a", 5001), "Open", "")
 	s.Contains(errs, "description")
-	_, errs = services.CreateIssue(p1.ID, alice.ID, "t", "", "Weird")
+	_, errs = services.CreateIssue(p1.ID, alice.ID, "t", "", "Weird", "")
 	s.Contains(errs, "status")
 
 	// Reopen: Open -> Closed -> Open, updated_at moves only on real change.
 	before := i.UpdatedAt
-	s.False(services.UpdateIssue(i, "Title", "", "Open").Any())
+	s.False(services.UpdateIssue(i, "Title", "", "Open", "").Any())
 	s.Equal(before, services.GetIssue(p1.ID, i.ID).UpdatedAt, "no-op update keeps updated_at")
-	s.False(services.UpdateIssue(i, "Title", "", "Closed").Any())
+	s.False(services.UpdateIssue(i, "Title", "", "Closed", "").Any())
 	closed := services.GetIssue(p1.ID, i.ID)
 	s.Equal(models.StatusClosed, closed.Status)
 	s.True(closed.UpdatedAt.After(before))
-	s.False(services.UpdateIssue(closed, "Title", "", "Open").Any())
+	s.False(services.UpdateIssue(closed, "Title", "", "Open", "").Any())
 	s.Equal(models.StatusOpen, services.GetIssue(p1.ID, i.ID).Status)
-	s.Contains(services.UpdateIssue(closed, " ", "", "Open"), "title")
+	s.Contains(services.UpdateIssue(closed, " ", "", "Open", ""), "title")
 
 	s.NoError(services.DeleteIssue(p2.ID, i.ID))
 	s.NotNil(services.GetIssue(p1.ID, i.ID), "deleting through a different project is a no-op")
@@ -142,7 +142,7 @@ func (s *Phase1Suite) TestListOrderIsUpdatedDescWithDeterministicTiebreak() {
 	for _, id := range []string{"a", "c", "b"} {
 		s.Require().NoError(store.DB.Insert(`INSERT INTO issues (id, project_id, title, status, created_by_id, created_at, updated_at) VALUES (?, ?, ?, 'Open', ?, '2026-01-01', '2026-01-01')`, id, p.ID, id, alice.ID))
 	}
-	list, err := services.ListIssues(p.ID)
+	list, _, _, err := services.ListIssues(p.ID, services.IssueFilter{Page: 1})
 	s.NoError(err)
 	ids := []string{}
 	for _, i := range list {
@@ -154,7 +154,7 @@ func (s *Phase1Suite) TestListOrderIsUpdatedDescWithDeterministicTiebreak() {
 func (s *Phase1Suite) TestProjectDeleteRemovesChildren() {
 	alice := s.register("Alice", "alice@example.test")
 	p, _ := services.CreateProject(alice.ID, "P", "")
-	_, _ = services.CreateIssue(p.ID, alice.ID, "t", "", "Open")
+	_, _ = services.CreateIssue(p.ID, alice.ID, "t", "", "Open", "")
 	s.Require().NoError(services.DeleteProject(p.ID))
 	for _, table := range []string{"projects", "issues", "project_memberships"} {
 		var n []int
@@ -174,7 +174,7 @@ func (s *Phase1Suite) TestHTTPAccessControl() {
 	alice := s.register("Alice", "alice@example.test")
 	dave := s.register("Dave", "dave@example.test")
 	p, _ := services.CreateProject(alice.ID, "P", "")
-	i, _ := services.CreateIssue(p.ID, alice.ID, "secret title", "", "Open")
+	i, _ := services.CreateIssue(p.ID, alice.ID, "secret title", "", "Open", "")
 
 	// Guests are redirected to login and see nothing.
 	resp, err := s.Http(s.T()).Get("/projects/" + p.ID)

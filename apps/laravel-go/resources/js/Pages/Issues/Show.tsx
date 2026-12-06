@@ -1,11 +1,15 @@
-import { Head, Link, router } from '@inertiajs/react'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react'
+import { FormErrors } from '../../Layout'
 import { useState } from 'react'
 
 type Project = { id: string; name: string }
-type Issue = { id: string; title: string; description: string; status: string; creatorName: string; createdAt: string; updatedAt: string }
+type Issue = { id: string; title: string; description: string; status: string; creatorName: string; assigneeName: string; createdAt: string; updatedAt: string }
+type Comment = { id: string; body: string; authorName: string; createdAt: string }
 
-export default function Show({ project, issue }: { project: Project; issue: Issue }) {
+export default function Show({ project, issue, comments }: { project: Project; issue: Issue; comments: Comment[] }) {
   const [confirming, setConfirming] = useState(false)
+  const { errors } = usePage<{ errors: Record<string, string> }>().props
+  const form = useForm({ body: '' })
   return (
     <div>
       <Head title={issue.title} />
@@ -15,7 +19,7 @@ export default function Show({ project, issue }: { project: Project; issue: Issu
         <p><span className={`badge ${issue.status}`} data-testid="issue-detail-status">{issue.status}</span></p>
         <p className="pre" data-testid="issue-detail-description">{issue.description || '（説明なし）'}</p>
         <p className="muted">
-          作成者: <span data-testid="issue-detail-creator">{issue.creatorName}</span> ／ 作成: <span data-testid="issue-detail-created">{issue.createdAt}</span> ／ 更新: <span data-testid="issue-detail-updated">{issue.updatedAt}</span>
+          作成者: <span data-testid="issue-detail-creator">{issue.creatorName}</span> ／ 担当者: <span data-testid="issue-detail-assignee">{issue.assigneeName || '未割当'}</span> ／ 作成: <span data-testid="issue-detail-created">{issue.createdAt}</span> ／ 更新: <span data-testid="issue-detail-updated">{issue.updatedAt}</span>
         </p>
         <div className="row">
           <Link href={`/projects/${project.id}/issues/${issue.id}/edit`} className="btn" data-testid="issue-edit">編集</Link>
@@ -31,6 +35,24 @@ export default function Show({ project, issue }: { project: Project; issue: Issu
           </div>
         )}
       </div>
+      <section className="card">
+        <h2>コメント</h2>
+        <ul className="items" data-testid="comment-list">
+          {comments.map((c) => (
+            <li key={c.id} data-testid="comment-item" data-id={c.id} style={{ display: 'block' }}>
+              <div className="muted"><span data-testid="comment-author">{c.authorName}</span> ／ {c.createdAt}</div>
+              <div className="pre" data-testid="comment-text">{c.body}</div>
+            </li>
+          ))}
+        </ul>
+        {comments.length === 0 && <p className="muted" data-testid="comment-empty">コメントはまだありません。</p>}
+        <FormErrors errors={errors} form={form} />
+        <form noValidate onSubmit={(e) => { e.preventDefault(); form.post(`/projects/${project.id}/issues/${issue.id}/comments`, { preserveScroll: true, onSuccess: () => form.reset() }) }}>
+          <label htmlFor="comment-body">コメントを書く</label>
+          <textarea id="comment-body" data-testid="comment-body" value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
+          <div className="row"><button type="submit" data-testid="comment-submit" disabled={form.processing}>コメントを投稿</button></div>
+        </form>
+      </section>
     </div>
   )
 }

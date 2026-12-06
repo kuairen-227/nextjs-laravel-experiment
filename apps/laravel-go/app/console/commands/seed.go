@@ -117,5 +117,11 @@ func (r *Seed) Handle(ctx console.Context) error {
 	return nil
 }
 
-// seedAssignee is a no-op until Phase 2 introduces assignees.
-func seedAssignee(projectID, issueID string, assignee *string) error { return nil }
+// seedAssignee sets the assignee when the fixture has one (Phase 2+ fixtures).
+func seedAssignee(projectID, issueID string, assignee *string) error {
+	if assignee == nil {
+		return nil
+	}
+	_, err := store.DB.Update(`UPDATE issues SET assignee_id = ? WHERE id = ? AND project_id = ?`, *assignee, issueID, projectID)
+	return err
+}

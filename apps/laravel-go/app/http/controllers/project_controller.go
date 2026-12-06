@@ -1,6 +1,9 @@
 package controllers
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/goravel/framework/contracts/http"
 
 	"goravel/app/services"
@@ -50,7 +53,9 @@ func (c *ProjectController) Show(ctx http.Context) http.Response {
 	if p == nil {
 		return NotFound(ctx)
 	}
-	issues, err := services.ListIssues(p.ID)
+	q := strings.TrimSpace(ctx.Request().Query("q", ""))
+	page, _ := strconv.Atoi(ctx.Request().Query("page", "1"))
+	issues, total, page, err := services.ListIssues(p.ID, services.IssueFilter{Query: q, Page: page})
 	if err != nil {
 		return NotFound(ctx)
 	}
@@ -58,7 +63,18 @@ func (c *ProjectController) Show(ctx http.Context) http.Response {
 	for i := range issues {
 		items = append(items, issueDTO(&issues[i]))
 	}
-	return Render(ctx, "Projects/Show", map[string]any{"project": projectDTO(p.Project), "issues": items})
+	totalPages := (total + services.PageSize - 1) / services.PageSize
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	return Render(ctx, "Projects/Show", map[string]any{
+		"project": projectDTO(p.Project),
+		"issues":  items,
+		"query":   q,
+		"pagination": map[string]any{
+			"page": page, "perPage": services.PageSize, "total": total, "totalPages": totalPages,
+		},
+	})
 }
 
 func (c *ProjectController) Edit(ctx http.Context) http.Response {

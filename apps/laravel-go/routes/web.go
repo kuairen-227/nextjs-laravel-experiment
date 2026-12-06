@@ -43,7 +43,13 @@ func Web() {
 			g.Put("/projects/{project}", projects.Update)
 			g.Delete("/projects/{project}", projects.Destroy)
 
+			members := controllers.NewMemberController()
+			g.Get("/projects/{project}/members", members.Index)
+			g.Post("/projects/{project}/members", members.Store)
+			g.Delete("/projects/{project}/members/{user}", members.Destroy)
+
 			issues := controllers.NewIssueController()
+			g.Post("/projects/{project}/issues/{issue}/comments", issues.StoreComment)
 			g.Get("/projects/{project}/issues/new", issues.Create)
 			g.Post("/projects/{project}/issues", issues.Store)
 			g.Get("/projects/{project}/issues/{issue}", issues.Show)

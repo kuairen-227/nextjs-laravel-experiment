@@ -2,11 +2,12 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react'
 import { FormErrors } from '../../Layout'
 
 type Project = { id: string; name: string }
-type Issue = { id: string; title: string; description: string; status: string }
+type Issue = { id: string; title: string; description: string; status: string; assigneeId: string }
+type Member = { id: string; name: string }
 
-export default function Form({ project, issue }: { project: Project; issue: Issue | null }) {
+export default function Form({ project, issue, members }: { project: Project; issue: Issue | null; members: Member[] }) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props
-  const form = useForm({ title: issue?.title ?? '', description: issue?.description ?? '', status: issue?.status ?? 'Open' })
+  const form = useForm({ title: issue?.title ?? '', description: issue?.description ?? '', status: issue?.status ?? 'Open', assignee: issue?.assigneeId ?? '' })
   const title = issue ? 'Issue編集' : 'Issue作成'
   const back = issue ? `/projects/${project.id}/issues/${issue.id}` : `/projects/${project.id}`
 
@@ -31,6 +32,11 @@ export default function Form({ project, issue }: { project: Project; issue: Issu
         <select id="issue-status" data-testid="issue-status" value={form.data.status} onChange={(e) => form.setData('status', e.target.value)}>
           <option value="Open">Open</option>
           <option value="Closed">Closed</option>
+        </select>
+        <label htmlFor="issue-assignee">担当者</label>
+        <select id="issue-assignee" data-testid="issue-assignee" value={form.data.assignee} onChange={(e) => form.setData('assignee', e.target.value)}>
+          <option value="">未割当</option>
+          {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         <div className="row">
           <button type="submit" data-testid="issue-save" disabled={form.processing}>保存</button>

@@ -1,19 +1,60 @@
 package services
 
 import (
+	"strings"
+
 	"goravel/app/models"
 	"goravel/app/store"
 	"goravel/app/support"
 )
 
-const issueSelect = `SELECT i.id, i.project_id, i.title, i.description, i.status, i.created_by_id, u.name AS creator_name, i.created_at, i.updated_at
-FROM issues i JOIN users u ON u.id = i.created_by_id`
+// PageSize is the number of issues per page.
+const PageSize = 20
 
-// ListIssues returns the issues of a project, newest update first (id breaks ties).
-func ListIssues(projectID string) ([]models.Issue, error) {
-	var is []models.Issue
-	err := store.DB.Select(&is, issueSelect+` WHERE i.project_id = ? ORDER BY i.updated_at DESC, i.id DESC`, projectID)
-	return is, err
+const issueSelect = `SELECT i.id, i.project_id, i.title, i.description, i.status, i.created_by_id, cu.name AS creator_name,
+  (cm.user_id IS NULL) AS creator_former, i.assignee_id, au.name AS assignee_name, i.created_at, i.updated_at
+FROM issues i
+JOIN users cu ON cu.id = i.created_by_id
+LEFT JOIN project_memberships cm ON cm.project_id = i.project_id AND cm.user_id = i.created_by_id
+LEFT JOIN users au ON au.id = i.assignee_id`
+
+// IssueFilter narrows an issue listing.
+type IssueFilter struct {
+	Query string // keywords (space separated, AND), matched against title and description
+	Page  int
+}
+
+// likeEscape escapes LIKE metacharacters so symbols are searched literally.
+func likeEscape(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
+}
+
+// ListIssues returns one page of a project's issues (updated desc, id desc) plus the total count.
+// The returned page is clamped to the valid range.
+func ListIssues(projectID string, f IssueFilter) (issues []models.Issue, total int, page int, err error) {
+	where := ` WHERE i.project_id = ?`
+	args := []any{projectID}
+	for _, w := range strings.Fields(f.Query) {
+		where += ` AND (i.title ILIKE ? ESCAPE '\' OR i.description ILIKE ? ESCAPE '\')`
+		pat := "%" + likeEscape(w) + "%"
+		args = append(args, pat, pat)
+	}
+	var cnt []int
+	if err = store.DB.Select(&cnt, `SELECT count(*) FROM issues i`+where, args...); err != nil {
+		return nil, 0, 1, err
+	}
+	total = cnt[0]
+	page = f.Page
+	if last := (total + PageSize - 1) / PageSize; page > last {
+		page = last
+	}
+	if page < 1 {
+		page = 1
+	}
+	args = append(args, PageSize, (page-1)*PageSize)
+	err = store.DB.Select(&issues, issueSelect+where+` ORDER BY i.updated_at DESC, i.id DESC LIMIT ? OFFSET ?`, args...)
+	return issues, total, page, err
 }
 
 // GetIssue returns an issue only if it belongs to the given project (nil otherwise).
@@ -25,51 +66,67 @@ func GetIssue(projectID, issueID string) *models.Issue {
 	return &is[0]
 }
 
-func validateIssue(title, description, status string) (string, string, string, support.Errors) {
+// validateIssue checks fields. assignee "" means unassigned; otherwise it must currently participate.
+func validateIssue(projectID, title, description, status, assignee string) (string, string, string, *string, support.Errors) {
 	errs := support.Errors{}
 	title = errs.Text("title", "タイトル", title, 1, 200)
 	description = errs.Text("description", "説明", description, 0, 5000)
 	if status != models.StatusOpen && status != models.StatusClosed {
 		errs.Add("status", "状態が正しくありません。")
 	}
-	return title, description, status, errs
+	var a *string
+	if assignee = strings.TrimSpace(assignee); assignee != "" {
+		if !IsParticipant(projectID, assignee) {
+			errs.Add("assignee", "担当者はプロジェクトのメンバーから選択してください。")
+		} else {
+			a = &assignee
+		}
+	}
+	return title, description, status, a, errs
 }
 
-// CreateIssue creates an Open/Closed issue authored by userID.
-func CreateIssue(projectID, userID, title, description, status string) (*models.Issue, support.Errors) {
+// CreateIssue creates an issue authored by userID.
+func CreateIssue(projectID, userID, title, description, status, assignee string) (*models.Issue, support.Errors) {
 	if status == "" {
 		status = models.StatusOpen
 	}
-	title, description, status, errs := validateIssue(title, description, status)
+	title, description, status, a, errs := validateIssue(projectID, title, description, status, assignee)
 	if errs.Any() {
 		return nil, errs
 	}
 	id := support.NewID()
-	if err := store.DB.Insert(`INSERT INTO issues (id, project_id, title, description, status, created_by_id) VALUES (?, ?, ?, ?, ?, ?)`,
-		id, projectID, title, description, status, userID); err != nil {
+	if err := store.DB.Insert(`INSERT INTO issues (id, project_id, title, description, status, created_by_id, assignee_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		id, projectID, title, description, status, userID, a); err != nil {
 		errs.Add("form", "Issueを作成できませんでした。")
 		return nil, errs
 	}
 	return GetIssue(projectID, id), nil
 }
 
-// UpdateIssue updates fields; updated_at only moves when something changed.
-func UpdateIssue(issue *models.Issue, title, description, status string) support.Errors {
-	title, description, status, errs := validateIssue(title, description, status)
+func sameAssignee(cur, next *string) bool {
+	if cur == nil || next == nil {
+		return cur == nil && next == nil
+	}
+	return *cur == *next
+}
+
+// UpdateIssue updates fields; updated_at only moves when title/description/status/assignee changed.
+func UpdateIssue(issue *models.Issue, title, description, status, assignee string) support.Errors {
+	title, description, status, a, errs := validateIssue(issue.ProjectID, title, description, status, assignee)
 	if errs.Any() {
 		return errs
 	}
-	if title == issue.Title && description == issue.Description && status == issue.Status {
+	if title == issue.Title && description == issue.Description && status == issue.Status && sameAssignee(issue.AssigneeID, a) {
 		return errs
 	}
-	if _, err := store.DB.Update(`UPDATE issues SET title = ?, description = ?, status = ?, updated_at = now() WHERE id = ? AND project_id = ?`,
-		title, description, status, issue.ID, issue.ProjectID); err != nil {
+	if _, err := store.DB.Update(`UPDATE issues SET title = ?, description = ?, status = ?, assignee_id = ?, updated_at = now() WHERE id = ? AND project_id = ?`,
+		title, description, status, a, issue.ID, issue.ProjectID); err != nil {
 		errs.Add("form", "Issueを更新できませんでした。")
 	}
 	return errs
 }
 
-// DeleteIssue removes an issue of the project.
+// DeleteIssue removes an issue of the project (comments are removed by FK cascade).
 func DeleteIssue(projectID, issueID string) error {
 	_, err := store.DB.Delete(`DELETE FROM issues WHERE id = ? AND project_id = ?`, issueID, projectID)
 	return err
