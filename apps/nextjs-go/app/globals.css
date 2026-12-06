@@ -28,3 +28,5 @@ ul.list > li > .item-body { padding: 12px 16px; }
 .badge.closed { background: #eaeef2; }
 .pre { white-space: pre-wrap; word-break: break-word; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.chip { display: inline-block; padding: 0 8px; border-radius: 12px; font-size: 12px; margin-right: 4px; }
+.read { color: #656d76; } .unread { font-weight: 700; }

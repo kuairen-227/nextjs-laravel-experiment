@@ -27,6 +27,7 @@ type Issue struct {
 	Status      string    `json:"status"`
 	Author      Person    `json:"author"`
 	Assignee    *Person   `json:"assignee"`
+	Labels      []Label   `json:"labels"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
@@ -89,6 +90,19 @@ func listIssues(c *Ctx) {
 		ph := arg("%" + likeEscaper.Replace(term) + "%")
 		where = append(where, "(i.title ILIKE "+ph+" ESCAPE '\\' OR i.description ILIKE "+ph+" ESCAPE '\\')")
 	}
+	// Phase 3 複合検索: 指定された条件はすべてAND結合
+	if st := qv.Get("status"); st != "" {
+		where = append(where, "i.status = "+arg(st))
+	}
+	if a := qv.Get("assignee"); a != "" {
+		where = append(where, "i.assignee_id = "+arg(a))
+	}
+	if qv.Get("unassigned") == "1" {
+		where = append(where, "i.assignee_id IS NULL")
+	}
+	if l := qv.Get("label"); l != "" {
+		where = append(where, "EXISTS (SELECT 1 FROM issue_labels il WHERE il.issue_id = i.id AND il.label_id = "+arg(l)+")")
+	}
 	cond := strings.Join(where, " AND ")
 
 	var total int
@@ -119,6 +133,10 @@ func listIssues(c *Ctx) {
 	}
 	if rows.Err() != nil {
 		serverError(c.W, rows.Err())
+		return
+	}
+	if err := c.attachLabels(items); err != nil {
+		serverError(c.W, err)
 		return
 	}
 	totalPages := (total + pageSize - 1) / pageSize
@@ -211,6 +229,7 @@ func createIssue(c *Ctx) {
 		serverError(c.W, err)
 		return
 	}
+	i.Labels = []Label{}
 	writeJSON(c.W, http.StatusCreated, map[string]any{"issue": i})
 }
 
@@ -223,12 +242,23 @@ func getIssue(c *Ctx) {
 	if !ok {
 		return
 	}
+	one := []Issue{i}
+	if err := c.attachLabels(one); err != nil {
+		serverError(c.W, err)
+		return
+	}
+	i = one[0]
 	comments, err := c.loadComments(i.ID)
 	if err != nil {
 		serverError(c.W, err)
 		return
 	}
-	writeJSON(c.W, http.StatusOK, map[string]any{"project": p, "issue": i, "comments": comments})
+	history, err := c.loadHistory(i.ID, p.ID)
+	if err != nil {
+		serverError(c.W, err)
+		return
+	}
+	writeJSON(c.W, http.StatusOK, map[string]any{"project": p, "issue": i, "comments": comments, "history": history})
 }
 
 func updateIssue(c *Ctx) {
@@ -281,9 +311,25 @@ func updateIssue(c *Ctx) {
 		return
 	}
 	if title != cur.Title || desc != cur.Description || status != cur.Status || assigneeChanged {
-		if _, err := c.DB.Exec(c.R.Context(),
+		// Issue更新と状態履歴の記録は同一トランザクション（同一状態への更新は履歴を作らない）
+		tx, err := c.DB.Begin(c.R.Context())
+		if err != nil {
+			serverError(c.W, err)
+			return
+		}
+		defer tx.Rollback(c.R.Context())
+		_, err = tx.Exec(c.R.Context(),
 			`UPDATE issues SET title=$2, description=$3, status=$4, assignee_id=$5, updated_at=now() WHERE id=$1`,
-			cur.ID, title, desc, status, assignee); err != nil {
+			cur.ID, title, desc, status, assignee)
+		if err == nil && status != cur.Status {
+			_, err = tx.Exec(c.R.Context(),
+				`INSERT INTO issue_status_history (id, issue_id, from_status, to_status, changed_by) VALUES ($1,$2,$3,$4,$5)`,
+				NewID(), cur.ID, cur.Status, status, c.User.ID)
+		}
+		if err == nil {
+			err = tx.Commit(c.R.Context())
+		}
+		if err != nil {
 			serverError(c.W, err)
 			return
 		}

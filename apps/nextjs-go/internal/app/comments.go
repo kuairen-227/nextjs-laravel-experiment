@@ -62,8 +62,24 @@ func createComment(c *Ctx) {
 		return
 	}
 	id := NewID()
-	if _, err := c.DB.Exec(c.R.Context(),
-		`INSERT INTO comments (id, issue_id, author_id, body) VALUES ($1,$2,$3,$4)`, id, i.ID, c.User.ID, body); err != nil {
+	// コメントと担当者への通知は同一トランザクション。担当者なし／自分自身が担当者なら通知しない。
+	tx, err := c.DB.Begin(c.R.Context())
+	if err != nil {
+		serverError(c.W, err)
+		return
+	}
+	defer tx.Rollback(c.R.Context())
+	_, err = tx.Exec(c.R.Context(),
+		`INSERT INTO comments (id, issue_id, author_id, body) VALUES ($1,$2,$3,$4)`, id, i.ID, c.User.ID, body)
+	if err == nil && i.Assignee != nil && i.Assignee.ID != c.User.ID {
+		_, err = tx.Exec(c.R.Context(),
+			`INSERT INTO notifications (id, recipient_id, kind, issue_id, comment_id) VALUES ($1,$2,'comment',$3,$4)`,
+			NewID(), i.Assignee.ID, i.ID, id)
+	}
+	if err == nil {
+		err = tx.Commit(c.R.Context())
+	}
+	if err != nil {
 		serverError(c.W, err)
 		return
 	}

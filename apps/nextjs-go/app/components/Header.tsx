@@ -13,6 +13,9 @@ export function Header() {
       {user && (
         <nav aria-label="共通ナビゲーション" className="nav">
           <Link href="/">プロジェクト一覧</Link>
+          <Link href="/notifications" data-testid="notification-open">
+            通知
+          </Link>
           <span className="muted">ログイン中: {user.name}</span>
           <button type="button" data-testid="logout-button" onClick={() => void logout()}>
             ログアウト

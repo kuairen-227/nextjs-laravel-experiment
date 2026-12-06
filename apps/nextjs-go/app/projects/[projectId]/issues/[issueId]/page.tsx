@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, ApiError } from "../../../../lib/api";
 import { fmtJst } from "../../../../lib/format";
-import type { Comment, Issue, Member, Project } from "../../../../lib/types";
+import type { Comment, Issue, Label, Member, Project, StatusChange } from "../../../../lib/types";
 import { useResource } from "../../../../lib/useResource";
 import { IssueForm } from "../../../../components/IssueForm";
 import { Protected } from "../../../../components/Session";
-import { FormError, Loading, NotFoundView } from "../../../../components/ui";
+import { FormError, LabelChip, Loading, NotFoundView } from "../../../../components/ui";
 
 export default function IssuePage() {
   return (
@@ -22,9 +22,12 @@ export default function IssuePage() {
 function IssueView() {
   const { projectId, issueId } = useParams<{ projectId: string; issueId: string }>();
   const router = useRouter();
-  const { data, notFound, loading, error, reload } = useResource<{ project: Project; issue: Issue; comments: Comment[] }>(
+  const { data, notFound, loading, error, reload } = useResource<{ project: Project; issue: Issue; comments: Comment[]; history: StatusChange[] }>(
     `/api/projects/${projectId}/issues/${issueId}`,
   );
+  const labelsRes = useResource<{ labels: Label[] }>(`/api/projects/${projectId}/labels`);
+  const [labelMsg, setLabelMsg] = useState<string | null>(null);
+  const [labelErr, setLabelErr] = useState<string | null>(null);
   const membersRes = useResource<{ members: Member[] }>(`/api/projects/${projectId}/members`);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -34,7 +37,7 @@ function IssueView() {
   if (notFound) return <NotFoundView />;
   if (loading && !data) return <Loading />;
   if (!data) return <FormError message={error} />;
-  const { project, issue, comments } = data;
+  const { project, issue, comments, history } = data;
 
   async function remove() {
     try {
@@ -86,6 +89,31 @@ function IssueView() {
           </div>
         )}
       </div>
+      <section aria-label="ラベル" className="card">
+        <h2>ラベル</h2>
+        <div className="row" style={{ marginBottom: 8 }}>
+          {issue.labels.length === 0 && <span className="muted">ラベルは付いていません</span>}
+          {issue.labels.map((l) => (
+            <LabelChip key={l.id} name={l.name} color={l.color} />
+          ))}
+        </div>
+        <FormError message={labelErr} />
+        <LabelPicker
+          key={issue.labels.map((l) => l.id).join(",")}
+          projectId={projectId}
+          issueId={issueId}
+          all={labelsRes.data?.labels ?? []}
+          initial={issue.labels.map((l) => l.id)}
+          onMessage={setLabelMsg}
+          onError={setLabelErr}
+          onSaved={reload}
+        />
+        {labelMsg && (
+          <p role="status" className="muted">
+            {labelMsg}
+          </p>
+        )}
+      </section>
       {editing && (
         <IssueForm
           initial={{ title: issue.title, description: issue.description, status: issue.status, assigneeId: issue.assignee?.id ?? "" }}
@@ -99,6 +127,24 @@ function IssueView() {
           }}
         />
       )}
+      <section aria-label="状態履歴">
+        <h2>状態履歴</h2>
+        <ul className="list" data-testid="status-history">
+          {history.length === 0 && <li className="item-body muted">状態の変更履歴はありません。</li>}
+          {history.map((h) => (
+            <li key={h.id} data-testid="status-history-item" data-id={h.id}>
+              <div className="item-body">
+                <strong>
+                  {h.from} → {h.to}
+                </strong>{" "}
+                <span className="muted">
+                  {h.changedBy.name} ／ {fmtJst(h.changedAt)}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
       <Comments projectId={projectId} issueId={issueId} comments={comments} onChanged={reload} />
     </div>
   );
@@ -145,5 +191,58 @@ function Comments({ projectId, issueId, comments, onChanged }: { projectId: stri
         </button>
       </form>
     </section>
+  );
+}
+
+/** ラベル付与の操作部品。選択は即時に画面へ反映し、サーバー保存に失敗したら元に戻す。 */
+function LabelPicker({
+  projectId,
+  issueId,
+  all,
+  initial,
+  onMessage,
+  onError,
+  onSaved,
+}: {
+  projectId: string;
+  issueId: string;
+  all: Label[];
+  initial: string[];
+  onMessage: (m: string | null) => void;
+  onError: (m: string | null) => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [checked, setChecked] = useState<Set<string>>(new Set(initial));
+
+  async function toggle(l: Label, on: boolean) {
+    const prev = checked;
+    const next = new Set(prev);
+    if (on) next.add(l.id);
+    else next.delete(l.id);
+    setChecked(next);
+    onError(null);
+    try {
+      await api(`/api/projects/${projectId}/issues/${issueId}/labels`, { method: "PUT", body: { labelIds: [...next] } });
+      onMessage(on ? `ラベル「${l.name}」を付与しました` : `ラベル「${l.name}」を解除しました`);
+      await onSaved();
+    } catch (err) {
+      setChecked(prev);
+      onError(err instanceof ApiError ? err.display : "エラーが発生しました");
+    }
+  }
+
+  return (
+    <div role="group" aria-label="ラベルを付与" data-testid="issue-labels" className="row">
+      {all.map((l) => (
+        <label key={l.id} style={{ fontWeight: 400 }}>
+          <input type="checkbox" checked={checked.has(l.id)} onChange={(e) => void toggle(l, e.target.checked)} /> {l.name}
+        </label>
+      ))}
+      {all.length === 0 && (
+        <span className="muted">
+          ラベルがありません。<Link href={`/projects/${projectId}/labels`}>ラベル管理</Link>で作成できます。
+        </span>
+      )}
+    </div>
   );
 }

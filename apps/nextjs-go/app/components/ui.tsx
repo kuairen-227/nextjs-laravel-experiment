@@ -24,3 +24,14 @@ export function FormError({ message }: { message: string | null }) {
 export function Loading() {
   return <p className="muted">読み込み中…</p>;
 }
+
+export function LabelChip({ name, color }: { name: string; color: string }) {
+  // 背景色の明暗で文字色を切り替える
+  const n = parseInt(color.slice(1), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return (
+    <span className="chip" style={{ background: color, color: lum > 0.6 ? "#1f2328" : "#fff" }}>
+      {name}
+    </span>
+  );
+}
