@@ -15,7 +15,7 @@ const SEED: &str = include_str!("../fixtures/seed-data.json");
 
 pub async fn truncate_all(pool: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "TRUNCATE TABLE comments, sessions, project_memberships, issues, projects, users RESTART IDENTITY CASCADE",
+        "TRUNCATE TABLE notifications, issue_status_history, issue_labels, labels, comments, sessions, project_memberships, issues, projects, users RESTART IDENTITY CASCADE",
     )
     .execute(pool)
     .await?;

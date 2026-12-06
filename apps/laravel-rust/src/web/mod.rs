@@ -22,7 +22,9 @@ pub mod comments;
 pub mod common;
 pub mod error;
 pub mod issues;
+pub mod labels;
 pub mod members;
+pub mod notifications;
 pub mod projects;
 pub mod session;
 pub mod validate;
@@ -106,6 +108,17 @@ pub fn router(state: AppState) -> AxumRouter {
             "/projects/{pid}/members/{uid}",
             axum::routing::delete(members::remove),
         )
+        .route(
+            "/projects/{pid}/labels",
+            get(labels::index).post(labels::create),
+        )
+        .route(
+            "/projects/{pid}/labels/{lid}",
+            axum::routing::delete(labels::destroy),
+        )
+        .route("/notifications", get(notifications::index))
+        .route("/notifications/{id}/open", post(notifications::open))
+        .route("/notifications/{id}/read", post(notifications::read))
         .nest_service("/assets", ServeDir::new(format!("{dist}/assets")))
         .fallback(common::not_found_fallback)
         .layer(middleware::from_fn(session::csrf))

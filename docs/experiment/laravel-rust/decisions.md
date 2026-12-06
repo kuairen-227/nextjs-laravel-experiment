@@ -67,6 +67,16 @@ Inertia + React 対応: **`axum-inertia`（crates.io、axum 0.8 対応）が使�
 - Inertia の GET（検索・ページ移動）は `preserveState: true` で入力中の値を保持する。
 - 空の `member-list`/`comment-list`/`issue-list` 等のコンテナが非表示と判定されないよう、空のときはプレースホルダー行（コメント）または `empty-state`（Issue/プロジェクト一覧）を出す。
 
+### Phase 3 の設計判断（計画的拡張）
+追加はマイグレーション `m20261206_000003_phase3`（追加のみ。既存テーブルは `issues` に複合ユニーク制約を 1 つ足しただけ）と、新規モジュール `labels.rs` / `notifications.rs`、`issues.rs`・`comments.rs`・`projects.rs` の拡張で行った。既存の URL・画面・テストは変更していない。
+- **ラベル**: `labels(project_id, name, color)` に `UNIQUE (project_id, lower(name))`。**固定パレット**（共通仕様に具体値がなかったため、親セッション経由で実験責任者が確定した 8 色を使用。3 構成共通）: `<select data-testid="label-color">`、選択肢の value は 16 進コード、表示名は日本語、この順 — `#d73a4a`（赤）`#e99695`（桃）`#fbca04`（黄）`#0e8a16`（緑）`#1d76db`（青）`#5319e7`（紫）`#6a737d`（灰）`#c5def5`（水色）。ラベルには 16 進コードをそのまま保存し、パレット外の値はサーバーで拒否する。UI の選択肢にはこの 8 色のみで空欄は設けず、既定は先頭（赤）。API 上は色なし（空）も受け付ける（データモデルの「任意の表示色」）。ラベルの作成・削除は参加者なら誰でも可（オーナー限定の記述が仕様にないため）。名称変更は対象外。
+- **「同一プロジェクト」制約を DB で保証**: `issue_labels(issue_id, label_id, project_id)` が `(issue_id, project_id) → issues(id, project_id)` と `(label_id, project_id) → labels(id, project_id)` の複合 FK を持つ。アプリ側の検証（不正 ID は「このプロジェクトのラベルを選択してください」）に加え、直接 SQL でも他プロジェクトのラベルは付与できない。ラベル削除・Issue 削除・プロジェクト削除はいずれも CASCADE。
+- **付与・解除 UI**: Issue の作成・編集フォーム内の `issue-labels`（チェックボックス群、アクセシブル名＝ラベル名）。詳細表示では同じ `issue-labels` が付与済みラベルのチップ（なしは「ラベルなし」）。ラベルの付け外しは `updated_at` を更新しない（共通仕様 10.3 は title/description/status/assignee のみ）。差分のみ INSERT/DELETE。
+- **状態履歴**: `issue_status_history(from_status, to_status, changed_by, changed_at)`（`from <> to` の CHECK）。Issue 更新の **同一トランザクション内**で行ロック（`SELECT … FOR UPDATE`）して旧状態を読み、変化があったときだけ履歴を挿入（同じ状態への保存では挿入されず、作成時も記録しない。過去分の遡及生成なし）。詳細画面 `status-history` に新しい順（`changed_at DESC, seq DESC`）。変更者が現参加者でなければ「元メンバー」。
+- **通知**: `notifications(recipient_id, project_id, issue_id, comment_id, actor_id, read_at)`。コメント作成と**同一トランザクション**で、担当者が存在し、かつ投稿者本人でない場合のみ 1 件挿入。受信者は作成時点の担当者で固定（後から担当者を変えても過去通知は変わらない）。Issue/コメント/プロジェクト削除で CASCADE 削除。一覧・既読・オープンはすべて `recipient_id = ログインユーザー` 条件で、他人の通知 ID は存在しないものと同じ 404。通知を開く操作は POST（CSRF 保護下）で既読にして Issue へ 303。一覧の「既読にする」ボタン（`notification-read`、既読なら無効化）も提供。未読バッジ・一括既読は対象外のため実装しない。
+- **メンバー削除後の通知**: 行は本人分として保持するが、一覧ではプロジェクト名・Issue 名・投稿者名を一切返さず（サーバー側で NULL 化）、「詳細は表示できません」の定型文のみ。開くと既読にして通知一覧へ戻る（Issue へは遷移しない）。
+- **複合検索**: 同じ一覧 URL のクエリ（`q`, `status`, `assignee`, `unassigned`, `label`, `page`）で、条件を AND 結合（`QueryBuilder` によるバインドパラメータのみ）。`unassigned=1` は担当者条件より優先（UI でも担当者セレクトを無効化）。ラベル条件は `issue_labels.project_id = issues.project_id` を必須にして他プロジェクトのラベル ID では何も一致しない。不正な状態値は無視。ページ移動でも条件を保持。`filter-clear` はキーワードも含め全条件を消す。
+
 ### fixture
 - `fixtures/seed-data.json` は `docs/spec/seed-data.json` の逐語コピー（`include_str!`）。`phase1` / `phase2` キーを使い、Phase 3 は Phase 2 の fixture（過去履歴は遡及生成しない）。
 - fixture に日時は無いため決定的に付与: Issue の `created_at = updated_at = 2026-01-02 00:00Z + (プロジェクト内の位置)分`（最後の Issue が最新）。
@@ -77,5 +87,5 @@ Inertia + React 対応: **`axum-inertia`（crates.io、axum 0.8 対応）が使�
 - dockerd 未起動なら `ensure-docker.sh` が起動する（この実験環境向けの補助）。
 
 ### 未確定・仕様の解釈
-- **ラベルの「共通固定パレット」** の具体値は共通仕様に記載が無い。実装側で 8 色を固定（Phase 3 で `decisions.md` に追記し、最終報告で親へ共有する）。
+- **ラベルの「共通固定パレット」**: 共通仕様に具体値がなかったが、Phase 3 実装中に親から確定事項（上記 8 色）の連絡があり、それに従った。
 - UI 契約の `data-id`（論理ID）は上記のとおり fixture の ID をそのまま使う解釈とした。

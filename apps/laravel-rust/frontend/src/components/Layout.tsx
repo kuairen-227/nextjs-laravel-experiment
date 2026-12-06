@@ -31,6 +31,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {auth.user && (
           <nav aria-label="メインナビゲーション" className="nav-links">
             <Link href="/projects">プロジェクト一覧</Link>
+            <Link href="/notifications">通知</Link>
             {project && (
               <span className="current-project">
                 現在のプロジェクト: <Link href={`/projects/${project.id}`}>{project.name}</Link>

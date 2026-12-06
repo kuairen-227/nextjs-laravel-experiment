@@ -34,3 +34,15 @@ input, textarea, select { font: inherit; padding: 8px; border: 1px solid #8a94a3
 .search { display: flex; gap: 12px; align-items: end; margin: 12px 0; flex-wrap: wrap; }
 .search label { display: grid; gap: 4px; font-weight: 600; }
 .pagination { display: flex; gap: 12px; align-items: center; margin: 12px 0; }
+.chip { display: inline-block; padding: 1px 10px; border: 1px solid #8a94a3; border-radius: 999px; font-size: .85rem; background: #fff; margin-right: 4px; }
+.label-picker { border: 1px solid #d9dde3; border-radius: 6px; padding: 8px 12px; }
+.check { display: flex !important; grid-template-columns: none; align-items: center; gap: 8px; font-weight: 400 !important; }
+.check input { width: auto; }
+.filters { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 8px 0 16px; }
+.filters label { display: grid; gap: 4px; font-weight: 600; }
+.filters .inline { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.filters .inline input { width: auto; }
+.history { list-style: none; padding: 0; display: grid; gap: 6px; }
+.history li { background: #fff; border: 1px solid #d9dde3; border-radius: 8px; padding: 6px 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+li.unread { border-color: #0b57d0; }
+li.read { opacity: .85; }

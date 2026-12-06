@@ -161,6 +161,10 @@ pub async fn create(req: Req, Json(input): Json<ProjectIn>) -> Res {
 pub struct ListQuery {
     q: String,
     page: String,
+    status: String,
+    assignee: String,
+    unassigned: String,
+    label: String,
 }
 
 pub async fn show(
@@ -169,9 +173,18 @@ pub async fn show(
     axum::extract::Query(query): axum::extract::Query<ListQuery>,
 ) -> Res {
     let (req, user, project) = project_or_404(req, &pid).await?;
-    let q = query.q.trim().to_string();
     let page = query.page.trim().parse::<i64>().unwrap_or(1);
-    let (issue_list, pagination) = issues::search(&req.st.pool, &project.id, &q, page).await?;
+    let non_empty = |s: &str| Some(s.trim().to_string()).filter(|s| !s.is_empty());
+    let filters = issues::Filters {
+        q: query.q.trim().to_string(),
+        status: non_empty(&query.status).filter(|s| s == "Open" || s == "Closed"),
+        assignee: non_empty(&query.assignee),
+        unassigned: matches!(query.unassigned.trim(), "1" | "true" | "on"),
+        label: non_empty(&query.label),
+    };
+    let (issue_list, pagination) = issues::search(&req.st.pool, &project.id, &filters, page).await?;
+    let participants = issues::participants(&req.st.pool, &project.id).await?;
+    let labels = super::labels::for_project(&req.st.pool, &project.id).await?;
     Ok(req.render(
         "Projects/Show",
         json!({
@@ -180,7 +193,16 @@ pub async fn show(
             "me": user.id,
             "issues": issue_list,
             "pagination": pagination,
-            "q": q,
+            "participants": participants,
+            "labels": labels,
+            "q": filters.q,
+            "filters": {
+                "q": filters.q,
+                "status": filters.status.clone().unwrap_or_default(),
+                "assignee": filters.assignee.clone().unwrap_or_default(),
+                "unassigned": filters.unassigned,
+                "label": filters.label.clone().unwrap_or_default(),
+            },
         }),
     ))
 }

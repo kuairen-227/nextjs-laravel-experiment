@@ -2,15 +2,17 @@ import { Link, useForm, usePage } from '@inertiajs/react'
 import type { FormEvent } from 'react'
 import AssigneeSelect from '../../components/AssigneeSelect'
 import FormError from '../../components/FormError'
-import type { Participant, ProjectInfo } from '../../types'
+import LabelPicker from '../../components/LabelPicker'
+import type { LabelItem, Participant, ProjectInfo } from '../../types'
 
 type Props = {
   project: ProjectInfo
   participants: Participant[]
-  values: { title: string; description: string; status: string; assignee_id: string }
+  labels: LabelItem[]
+  values: { title: string; description: string; status: string; assignee_id: string; label_ids: string[] }
 }
 
-export default function IssueForm({ project, participants, values }: Props) {
+export default function IssueForm({ project, participants, labels, values }: Props) {
   const page = usePage()
   const form = useForm({ ...values })
   function submit(e: FormEvent) {
@@ -58,6 +60,12 @@ export default function IssueForm({ project, participants, values }: Props) {
           participants={participants}
           value={form.data.assignee_id}
           onChange={(v) => form.setData('assignee_id', v)}
+        />
+        <LabelPicker
+          projectId={project.id}
+          labels={labels}
+          value={form.data.label_ids}
+          onChange={(ids) => form.setData('label_ids', ids)}
         />
         <div className="actions">
           <button type="submit" data-testid="issue-save" disabled={form.processing}>
