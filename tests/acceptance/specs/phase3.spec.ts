@@ -14,7 +14,7 @@ test("Phase 3: labels, history, notifications, and combined filters", async ({ p
   await choose(page, "issue-labels", labelName);
 
   await page.getByTestId("issue-edit").click();
-  await page.getByTestId("issue-status").selectOption("Closed");
+  await choose(page, "issue-status", "Closed");
   await page.getByTestId("issue-save").click();
   await expect(page.getByTestId("status-history")).toContainText("Open");
   await expect(page.getByTestId("status-history")).toContainText("Closed");
