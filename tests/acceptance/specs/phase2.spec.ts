@@ -32,6 +32,7 @@ test("Phase 2: membership, assignment, comments, pagination, search, and isolati
   await page.getByTestId("issue-description").fill("Assignment and comment acceptance");
   await choose(page, "issue-assignee", "Charlie");
   await page.getByTestId("issue-save").click();
+  await page.goto(projectUrl);
   await openIssue(page, title);
   const issueUrl = page.url();
   await page.getByTestId("comment-body").fill("Aliceのコメント");
