@@ -69,3 +69,11 @@
 - 検索は `ILIKE ... ESCAPE '\'`。語を空白で分割して各語をAND、`%` `_` `\` はエスケープして記号を通常文字として扱う。並びは `updated_at DESC, created_at DESC, id DESC`（決定的）。1ページ20件、`page` 範囲外は空配列。
 - コメントはIssue詳細GETの応答に同梱し（画面1回の取得）、投稿APIは最新のコメント一覧を返す。コメント投稿はIssueの `updated_at` を変更しない。
 - メンバー管理は別画面 `/projects/[id]/members`（オーナーのみ入口 `project-members-open`。一般メンバーには「メンバー一覧」リンクのみ表示し、管理操作は出さない）。
+
+## Phase 3 の判断
+- マイグレーション `003_phase3.sql` は既存テーブルを変更せず、新テーブル（`labels`・`issue_labels`・`issue_status_history`・`notifications`）のみ追加。既存Issueの履歴は作らない（Issue作成自体も履歴にしない）。ラベル名の一意性は `UNIQUE (project_id, lower(name))`。親削除は FK の `ON DELETE CASCADE`（Issue→ラベル付与・履歴・通知・コメント、ラベル→付与、プロジェクト→全部）。
+- 状態変更履歴: Issue更新と履歴INSERTを同一トランザクションで実行。状態が変わったときだけ記録（同状態指定・他項目のみの更新では増えない）。
+- 通知: コメントINSERTと通知INSERTを同一トランザクションで実行。担当者あり かつ 投稿者以外のときだけ1件作成。受信者は作成時点の担当者で固定（後から担当が変わっても不変）。通知APIは `recipient_id = ログインユーザー` で絞り、他人の通知の既読化は404。通知に表示するIssueタイトルは、受信者が現在もそのプロジェクトの参加者である場合のみ返す（退会後の履歴は保持するが情報は出さない）。通知を開く操作（クリック）で `POST /api/notifications/[id]/read` → Issueへ遷移。
+- ラベル付与は `PUT .../issues/[id]/labels`（ラベルID配列で置換）。全IDが同一プロジェクトのラベルでなければ422。チェックボックス群 `issue-labels` は即時反映（楽観更新、失敗時は巻き戻し）。ラベルの作成・削除は参加者なら可（確認なし）。色はサーバー側で固定8色のみ許可。
+- 複合検索: `GET .../issues?q&status&assignee&unassigned&label&page` を同じSQLビルダーで AND 結合（`unassigned=1` は `assignee_id IS NULL`）。UIはURLクエリに条件を保持し、ページ移動・検索ボックスでも他条件を維持。Phase 2 の簡易検索（`issue-search*`）と Phase 3 の絞り込み（`filter-*`、キーワードは `q` を共有）を併存。
+- DB移行確認は `make migrate-check`（`scripts/migrate-check.sh` + `migrate-check-api.mjs`）として再現可能。
