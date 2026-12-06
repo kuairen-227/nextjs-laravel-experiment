@@ -1,0 +1,1 @@
+CREATE DATABASE lr_test OWNER lr;

@@ -1,0 +1,28 @@
+export type User = { id: string; name: string; email: string }
+
+export type SharedProps = {
+  auth: { user: User | null }
+  errors: Record<string, string>
+}
+
+export type ProjectInfo = {
+  id: string
+  name: string
+  description: string | null
+  owner_name: string
+  role: 'owner' | 'member'
+  created_at: string
+  updated_at: string
+}
+
+export type IssueItem = {
+  id: string
+  title: string
+  description: string | null
+  status: 'Open' | 'Closed'
+  author_name: string | null
+  created_at: string
+  updated_at: string
+}
+
+export const roleLabel = (role: string) => (role === 'owner' ? 'オーナー' : 'メンバー')

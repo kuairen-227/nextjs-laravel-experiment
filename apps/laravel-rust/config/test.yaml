@@ -1,0 +1,28 @@
+logger:
+  enable: true
+  pretty_backtrace: false
+  level: <%= get_env(name="LOG_LEVEL", default="warn") %>
+  format: compact
+
+server:
+  port: <%= get_env(name="PORT", default="8201") %>
+  binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
+  host: http://localhost
+  middlewares:
+    # The app owns its own fallback (Inertia "not found" page).
+    fallback:
+      enable: false
+
+workers:
+  mode: ForegroundBlocking
+
+database:
+  uri: <%= get_env(name="DATABASE_URL", default="postgres://lr:lr@localhost:15201/lr_test") %>
+  enable_logging: false
+  connect_timeout: 5000
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 10
+  auto_migrate: true
+  dangerously_truncate: true
+  dangerously_recreate: false

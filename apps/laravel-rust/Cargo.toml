@@ -1,0 +1,49 @@
+[workspace]
+members = [".", "migration"]
+
+[package]
+name = "issue_tracker"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "issue_tracker-cli"
+
+[dependencies]
+loco-rs = { version = "1.4.0" }
+migration = { path = "migration" }
+axum-inertia = "0.10.0"
+axum = { version = "0.8", features = ["macros"] }
+tower-http = { version = "0.6", features = ["fs"] }
+sea-orm = { version = "2.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros"] }
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-none", "chrono", "macros", "derive", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
+async-trait = "0.1"
+tracing = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+argon2 = "0.5"
+rand = "0.8"
+sha2 = "0.10"
+hex = "0.4"
+url = "2"
+percent-encoding = "2"
+
+[[bin]]
+name = "issue_tracker-cli"
+path = "src/bin/main.rs"
+
+[dev-dependencies]
+loco-rs = { version = "1.4.0", features = ["testing-core"] }
+serial_test = "3"
+axum-test = "17"
+
+[profile.dev.package."*"]
+debug = false
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.password-hash]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

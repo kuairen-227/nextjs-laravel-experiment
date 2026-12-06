@@ -1,0 +1,22 @@
+name: lr
+services:
+  db:
+    image: postgres:16
+    container_name: lr-db
+    environment:
+      POSTGRES_USER: lr
+      POSTGRES_PASSWORD: lr
+      POSTGRES_DB: lr_development
+    ports:
+      - "15201:5432"
+    volumes:
+      - lr_pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lr -d lr_development"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  lr_pgdata:
+    name: lr_pgdata
