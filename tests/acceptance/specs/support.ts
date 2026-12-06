@@ -7,9 +7,7 @@ export async function openRegistration(page: Page) {
   const name = page.getByTestId("register-name");
   if (await name.isVisible().catch(() => false)) return;
 
-  const entry = page.getByRole("link", { name: /登録/ }).or(
-    page.getByRole("button", { name: /登録/ }),
-  ).first();
+  const entry = page.getByTestId("register-open");
   await expect(entry).toBeVisible();
   await entry.click();
   await expect(name).toBeVisible();
@@ -19,13 +17,12 @@ export async function signIn(page: Page, email: string) {
   await page.goto("/");
   const emailField = page.getByTestId("login-email");
   if (!(await emailField.isVisible().catch(() => false))) {
-    const entry = page.getByRole("link", { name: /ログイン/ }).or(
-      page.getByRole("button", { name: /ログイン/ }),
-    ).first();
+    const entry = page.getByTestId("login-open");
     await expect(entry).toBeVisible();
     await entry.click();
   }
-  await page.getByTestId("login-email").fill(email);
+  await expect(emailField).toBeVisible();
+  await emailField.fill(email);
   await page.getByTestId("login-password").fill(password);
   await page.getByTestId("login-submit").click();
   await expect(page.getByTestId("project-list")).toBeVisible();
@@ -33,19 +30,25 @@ export async function signIn(page: Page, email: string) {
 
 export async function signOut(page: Page) {
   await page.getByTestId("logout-button").click();
-  await expect(page.getByTestId("login-email")).toBeVisible();
+  const loginForm = page.getByTestId("login-email");
+  const loginEntry = page.getByTestId("login-open");
+  await expect(loginForm.or(loginEntry).first()).toBeVisible();
 }
 
 export async function openProject(page: Page, name: string) {
   const item = page.getByTestId("project-item").filter({ hasText: name });
   await expect(item).toBeVisible();
   await item.click();
+  await expect(page.getByTestId("project-detail")).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
 }
 
 export async function openIssue(page: Page, title: string) {
   const item = page.getByTestId("issue-item").filter({ hasText: title });
   await expect(item).toBeVisible();
   await item.click();
+  await expect(page.getByTestId("issue-detail")).toBeVisible();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
 
 export async function choose(page: Page, testId: string, label: string) {
@@ -64,4 +67,12 @@ export async function choose(page: Page, testId: string, label: string) {
   ).first();
   await expect(choice).toBeVisible();
   await choice.click();
+}
+
+export async function expectFormError(page: Page) {
+  await expect(page.getByTestId("form-error")).toBeVisible();
+}
+
+export async function expectSaved(page: Page, testId: string, text: string) {
+  await expect(page.getByTestId(testId)).toContainText(text);
 }
