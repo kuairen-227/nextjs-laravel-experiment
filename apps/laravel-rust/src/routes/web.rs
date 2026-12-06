@@ -1,0 +1,38 @@
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::prelude::*;
+
+use crate::http::handlers::{home, issues, projects, registrations, sessions};
+
+pub fn routes(route: &mut Router) {
+    route.get("/", home::show);
+
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/login", sessions::create);
+        route.post("/login", sessions::store);
+        route.get("/register", registrations::create);
+        route.post("/register", registrations::store);
+    });
+
+    route.middleware(Authenticate).group(|route| {
+        route.post("/logout", sessions::destroy);
+
+        route.get("/projects/create", projects::create);
+        route.post("/projects", projects::store);
+        route.get("/projects/{project}", projects::show);
+        route.get("/projects/{project}/edit", projects::edit);
+        route.put("/projects/{project}", projects::update);
+        route.delete("/projects/{project}", projects::destroy);
+
+        route.get("/projects/{project}/issues/create", issues::create);
+        route.post("/projects/{project}/issues", issues::store);
+        route.get("/projects/{project}/issues/{issue}", issues::show);
+        route.get("/projects/{project}/issues/{issue}/edit", issues::edit);
+        route.put("/projects/{project}/issues/{issue}", issues::update);
+        route.delete("/projects/{project}/issues/{issue}", issues::destroy);
+    });
+
+    route
+        .fallback(async || laravel::abort(404))
+        .without_middleware::<PreventRequestForgery>();
+}
