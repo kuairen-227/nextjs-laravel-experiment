@@ -13,14 +13,18 @@ test("Phase 1: registration, project and issue workflow, and project isolation",
   await page.getByTestId("register-password").fill(password);
   await page.getByTestId("register-submit").click();
   await expect(page.getByTestId("project-list")).toBeVisible();
+  await expect(page.getByTestId("empty-state")).toBeVisible();
 
   await page.getByTestId("project-create").click();
   await page.getByTestId("project-name").fill(projectName);
   await page.getByTestId("project-description").fill("Phase 1 acceptance");
   await page.getByTestId("project-save").click();
   await openProject(page, projectName);
+  const projectUrl = page.url();
 
   await page.getByTestId("issue-create").click();
+  await page.getByTestId("issue-save").click();
+  await expect(page.getByTestId("form-error")).toBeVisible();
   await page.getByTestId("issue-title").fill(issueTitle);
   await page.getByTestId("issue-description").fill("Create, update, reopen, and delete");
   await page.getByTestId("issue-status").selectOption("Open");
@@ -42,7 +46,7 @@ test("Phase 1: registration, project and issue workflow, and project isolation",
 
   await signOut(page);
   await signIn(page, email);
-  await openProject(page, projectName);
+  await page.goto(projectUrl);
   await openIssue(page, issueTitle);
   await page.getByTestId("issue-delete").click();
   await page.getByTestId("issue-delete-cancel").click();
@@ -51,9 +55,10 @@ test("Phase 1: registration, project and issue workflow, and project isolation",
   await page.getByTestId("issue-delete-confirm").click();
   await expect(page.getByTestId("issue-item").filter({ hasText: issueTitle })).toHaveCount(0);
 
+  await page.goto(projectUrl);
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-cancel").click();
-  await expect(page.getByTestId("project-item").filter({ hasText: projectName })).toBeVisible();
+  await expect(page.getByTestId("project-list")).toContainText(projectName);
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-confirm").click();
   await expect(page.getByTestId("project-item").filter({ hasText: projectName })).toHaveCount(0);
