@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { choose, openProject, openIssueFilters, openLabelManagement, openIssue, signIn, signOut } from "./support.js";
+import { choose, openProject, openIssueFilters, openLabelManagement, openIssue, expectIssueSaved, signIn, signOut } from "./support.js";
 
 async function saveIfFormIsOpen(page) {
   const save = page.getByTestId("issue-save");
@@ -155,6 +155,8 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await page.getByTestId("notification-open").click();
   await expect(page.getByTestId("notification-item")).toHaveCount(0);
 
+  await page.goto("/");
+  await expect(page.getByTestId("project-list")).toBeVisible();
   await openProject(page, "Issue Tracker開発");
   await openIssueFilters(page);
   await choose(page, "filter-status", "Open");
