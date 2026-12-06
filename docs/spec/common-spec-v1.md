@@ -1,8 +1,8 @@
 # Issue Tracker 比較実験 共通仕様書 v1.0
 
-- 状態: 合意済み仕様 v1.0
+- 状態: 仕様案 v1.0
 - 作成日: 2026-12-06
-- 目的: Laravel Go / Laravel Rust / Next.js Go の比較実験において、利用者から見える振る舞いと評価基準を揃える。
+- 目的: Laravel公式のLaravel Go / Laravel Rustと、Next.js公式のnative Go routesを用いる比較実験において、利用者から見える振る舞いと評価基準を揃える。
 
 ## 1. 文書の目的と適用範囲
 
@@ -10,15 +10,21 @@
 
 各実装の内部API、URL/ルーティング、サーバー・クライアント間の通信方式、フレームワーク固有の構造は共通化しない。各構成は自身の標準的な設計に従って実現し、同じ受け入れ条件を満たすこと。
 
-### 1.1 比較対象（実験計画上の前提）
+### 1.1 比較対象
 
 | 呼称 | 構成 |
 |---|---|
-| Laravel Go | Go製フルスタックWebフレームワーク + Inertia + React |
-| Laravel Rust | Rust製フルスタックWebフレームワーク + Inertia + React |
-| Next.js Go | Next.jsフロントエンド + Goバックエンドの分離構成 |
+| Laravel Go | Laravel公式のLaravel Go。Laravelのフルスタック機能をGoらしい実装で提供するフレームワーク |
+| Laravel Rust | Laravel公式のLaravel Rust。Laravelのフルスタック機能をRustらしい実装で提供するフレームワーク |
+| Next.js Go | Next.js公式のnative language supportを使い、同一Next.jsアプリ内のApp RouterにGoの`route.go`を置く構成 |
 
-ここでの「Laravel」はPHP製Laravelを意味しない。具体的なフレームワーク／ライブラリ選定は各実装側の調査・判断事項とし、本仕様では固定しない。
+比較対象はそれぞれ[Laravel Go公式発表](https://laravel.com/blog/introducing-laravel-for-go)、[Laravel Rust公式発表](https://laravel.com/blog/introducing-laravel-for-rust)、[Next.js公式発表](https://nextjs.org/blog/native-languages-in-nextjs)に基づく。Laravel GoはGoravelではなく、Laravel RustはLoco等ではない。Next.js Goは独立したGo APIサービスではない。
+
+Next.js GoではNext.jsアプリの中にGoルートを実装する。React描画、TypeScript/JavaScriptの画面やルートはNext.jsの既存ランタイムに残る。Goルートと既存機能の間で認証・セッションやデータアクセスをどう共有するかは各実装の設計事項であり、内部API、URL、プロセス配置は共通化しない。
+
+Laravel GoとLaravel Rustは各公式フレームワークを使用する。Inertia等の公式対応機能を含む具体的な利用方法は、使用バージョンを固定して実装担当が調査し、`decisions.md`に記録する。公式フレームワークを別製品や別フレームワークで置き換えない。
+
+Laravel Go/Rustは公式発表時点でbeta、Next.jsのGoルートはexperimentalである。実装開始時に各公式製品の利用可能バージョン、必要ツールチェーン、互換性を確認し、使用バージョンと制約を記録する。公式機能が実験要件を満たさない場合は、代替を独断で選ばず親セッションへ確認する。
 
 比較時は、同一の画面機能・業務ルール・受け入れ条件を基準にし、PostgreSQL 16を共通DBとして、開発効率、完成品質、保守性、AIとの相性を記録する。技術固有の選択理由や実験上の所要時間・介入は、共通機能仕様とは別に実験記録へ残す。
 

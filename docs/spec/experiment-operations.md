@@ -1,39 +1,46 @@
-# 比較実験 運用ルール（全Phase事前開示）
+# 比較実験 運用ルール（公式対象・全Phase事前開示）
 
-## 実装開始時に渡す資料
+## 実装開始前に渡す資料
 
-3構成すべてに、共通仕様 v1.0、Phase 1〜3の各ブリーフ、全Phase共通シードデータ、全Phase共通UIテスト契約を同時に渡す。Phase間にユーザー承認や追加spec PRを挟まない。実装はPhase 1→2→3の順に行い、各Phase終了時に受け入れ条件を確認する。
+3構成すべてに、合意済み共通仕様、Phase 1〜3の各ブリーフ、全Phase共通シードデータ、全Phase共通UIテスト契約を同時に渡します。Phase間に追加のユーザー承認や仕様PRは挟まず、Phase 1→2→3の順に実装します。
 
-全Phaseを最初から開示するため、Phase 3は未知の変更要求への適応テストではなく、計画的な機能拡張の比較として扱う。
+全Phaseを最初から開示するため、Phase 3は未知の変更要求への適応テストではなく、計画的な機能拡張の比較です。
 
-## 構成・固定条件
+## 比較対象と固定条件
 
-| 構成 | 固定する技術要素 |
+| 構成 | 対象 |
 |---|---|
-| Laravel Go | Go製フルスタックWebフレームワーク + Inertia + React |
-| Laravel Rust | Rust製フルスタックWebフレームワーク + Inertia + React |
-| Next.js Go | Next.jsフロントエンド + Goバックエンド |
+| Laravel Go | Laravel公式のLaravel Goフレームワーク |
+| Laravel Rust | Laravel公式のLaravel Rustフレームワーク |
+| Next.js Go | Next.jsアプリ内のApp Router Go `route.go`（native language support） |
 
-「Laravel」はPHP製Laravelを意味しない。Go/Rustフレームワークは各実装担当が調査して選定する。Inertia + Reactに対応するアダプターがない場合は、代替を独断で選ばず親へ確認する。全構成でPostgreSQL 16を使用し、DBは構成ごとに分離する。
+公式情報:
+- [Laravel Go](https://laravel.com/blog/introducing-laravel-for-go)
+- [Laravel Rust](https://laravel.com/blog/introducing-laravel-for-rust)
+- [Next.js Native Languages](https://nextjs.org/blog/native-languages-in-nextjs)
+
+Laravel GoをGoravel、Laravel RustをLoco等で代用しません。Next.js Goを独立したGo APIサービスに分割しません。各公式技術の利用可能バージョン・依存要件を確認し、使用バージョン、コミット、制約、選定理由を`docs/experiment/<構成>/decisions.md`に記録します。公式機能が利用できない、または共通要件を満たせない場合は、代替技術を独断で採用せず、作業を止めて親セッションへ質問します。
+
+Laravel Go/Rustは公式発表時点でbeta、Next.jsのGoルートはexperimentalです。実験で用いる時点の状態も記録します。
+
+すべてPostgreSQL 16を使用し、データベースとポートは構成ごとに分離します。アプリの画面・業務ルール・受け入れ条件は同一にします。内部API、URL/ルーティング、プロセス配置、物理DBスキーマは共通化しません。
 
 ## 共通の評価入口
 
-各実装は評価側から共通に呼べるターゲットを提供する。内部コマンドは実装ごとに異なってよい。
+各実装は評価側から共通に呼べるターゲットを提供します。内部コマンドは実装ごとに異なってよいものとします。
 
 - `make up`: アプリと依存サービスを起動
 - `make down`: 起動したサービスを停止
-- `make reset PHASE=1|2|3`: DBを初期化し、該当Phaseの共通fixtureを投入
-- `make test PHASE=1|2|3`: 当該Phaseまでの共通受け入れテストを実行
+- `make reset PHASE=n`: DBを初期化し、該当Phaseの共通fixtureを投入
+- `make test PHASE=n`: 当該Phaseまでの受け入れ確認を実行
 
-ポート割当は実験管理表に記録する。最低限のサーバー側テストを含め、認証・認可・主要業務ルールを確認する。テスト数と不具合発見状況も記録する。
+ポート割当は実験管理表に記録します。共通受け入れ合否は評価側のPlaywrightスイートで決め、実装者の自己申告テストは参考値として別記録します。
 
 ## 比較・計測
 
-- Phase 1+2は新規開発比較、Phase 3は計画的な機能拡張比較として別集計する。
-- 各Phaseは全受け入れ条件合格で完了。評価後の修正・再評価は最大2回。未合格なら未達として記録する。
-- 同じモデル、同じ指示、同等の権限、同じ共通資料・fixture・Playwright手順を使う。
+- Phase 1+2は新規開発比較、Phase 3は計画的な機能拡張として別集計します。
+- 各Phaseは受け入れ条件の合格で完了。評価後の修正・再評価は最大2回とし、未合格の場合は未達として記録します。
+- 同じモデル、同じ指示、同等の権限、同じ共通資料・fixture・Playwright手順を使います。
 - 記録: 開始・終了、実時間、可能ならAI作業時間と待ち時間、取得可能ならトークン、人間の指示・確認・修正・回答、受け入れ合否、不具合と修正回数。
-- 保守性・AIとの相性は共通ルーブリックで評価する。画面から判定できない要件はコードレビューまたはDB確認で評価する。
-
-3構成は独立した作業場所で進め、別構成のコードを流用しない。実装固有のAPI、URLルート、物理スキーマは比較仕様で共通化しない。
-
+- 保守性・AIとの相性は共通ルーブリックで評価します。画面から判定できない要件はコードレビューまたはDB確認で評価します。
+- 各構成は独立した作業場所で実装し、別構成のコードを流用しません。
