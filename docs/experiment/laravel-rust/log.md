@@ -24,3 +24,11 @@
 - 手戻り: 2件。原因(1) 各フォームがブラウザー標準のHTML検証(type=email)で送信を止め、サーバー側 form-error に到達しなかった → 全 Form/form に noValidate。原因(2) 検索で `Column::contains`(LIKE)を使い、`%`が実際にはリテラル扱いされなかった（フレームワークの記載と挙動が不一致の可能性）→ `strpos(lower(..), lower(term))` による文字列そのものの部分一致に変更（`Issue::mentions`、Phase 3複合検索も共通）。
 - 確認: make test PHASE=3 14件pass（`%` `_` `\` `NO-MATCH-[` が0件になるテストを追加）、Playwrightで登録の不正メール/空白名/短いパスワード/重複メール(大小・空白無視)で form-error 表示、検索0件でempty-state表示、make migrate-check 結果不変。
 - 修正終了: 2026-12-06T14:24:53Z（Dockerデーモン再起動の待ちを含む）。
+- 追加指示2(最終修正2回目): 受信 2026-12-06T14:54:22Z。内容: P2-1 連続検索で2回目の検索語が反映されない件(phase2.spec.ts:82)
+
+## 初回評価後の修正2回目（最終・親からの追加指示、仕様判断を伴わない）
+- 人間介入: 1件（親→子 追加指示。連続検索で2回目の検索語が反映されない）。
+- 原因: 手元のPlaywright（fill→送信を10通りの検索語×click/Enter/待ちなしの3方式）では旧実装でも再現できず、**根本原因は特定できていない**。疑われた構造的弱点は、検索欄が非制御入力(defaultValue + FormData読み取り)で、Inertiaの再描画と入力値が結び付いていなかった点。
+- 修正: 検索欄を制御入力(React state)にし、送信は state の値を使い `router.get(..., {preserveState: true, preserveScroll: true})` で発行。連続検索でも入力値が巻き戻らない構造にした。
+- 再発確認: 連続検索の自作スクリプト（'サンプルissue 003'→'%'→'サンプルissue 003'→'%'→'_'→'認証'→'%'→'NO-MATCH-['…を click/Enter/待ち無し で計30回）で、結果件数と入力値の不一致 0 件。make test PHASE=3 は14件pass。
+- 所要: 約数分（終了 2026-12-06T14:55:55Z）。
