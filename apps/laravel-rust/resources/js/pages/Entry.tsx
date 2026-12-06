@@ -23,7 +23,7 @@ export default function Entry({ mode }: { mode: 'login' | 'register' }) {
 
 function LoginForm() {
     return (
-        <Form action="/login" method="post" className="space-y-4 rounded border border-slate-200 bg-white p-5">
+        <Form noValidate action="/login" method="post" className="space-y-4 rounded border border-slate-200 bg-white p-5">
             {({ errors, processing }) => (
                 <>
                     <h2 className="text-lg font-semibold">ログイン</h2>
@@ -52,7 +52,7 @@ function LoginForm() {
 
 function RegisterForm() {
     return (
-        <Form action="/register" method="post" className="space-y-4 rounded border border-slate-200 bg-white p-5">
+        <Form noValidate action="/register" method="post" className="space-y-4 rounded border border-slate-200 bg-white p-5">
             {({ errors, processing }) => (
                 <>
                     <h2 className="text-lg font-semibold">アカウント登録</h2>

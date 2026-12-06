@@ -1,3 +1,4 @@
+use laravel::db::{self, Condition};
 use laravel::model::{BelongsTo, BelongsToMany, HasMany, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -53,5 +54,16 @@ impl Issue {
         .await?;
 
         Ok(())
+    }
+
+    /// Matches issues whose title or description contains the term, ignoring case.
+    /// `strpos` compares literally, so `%`, `_` and `\` are ordinary characters.
+    pub fn mentions(term: &str) -> Condition {
+        let term = term.to_owned();
+
+        db::raw!(
+            "(strpos(lower(issues.title), lower({term})) > 0 or strpos(lower(coalesce(issues.description, '')), lower({term})) > 0)"
+        )
+        .into()
     }
 }

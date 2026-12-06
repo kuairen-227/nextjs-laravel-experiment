@@ -38,7 +38,7 @@ export default function Members({ project, members }: { project: Project; member
                 ))}
             </ul>
 
-            <Form action={`/projects/${project.id}/members`} method="post" resetOnSuccess className="space-y-3 rounded border border-slate-200 bg-white p-4">
+            <Form noValidate action={`/projects/${project.id}/members`} method="post" resetOnSuccess className="space-y-3 rounded border border-slate-200 bg-white p-4">
                 {({ errors, processing }) => (
                     <>
                         <FormError errors={errors} />

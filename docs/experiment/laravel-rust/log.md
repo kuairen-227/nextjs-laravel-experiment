@@ -17,3 +17,10 @@
 - 保持を確認した件数/代表値（移行前後で完全一致）: users 4（alice/bob/charlie/dave）、projects 3、memberships 6（`1:1:owner,1:2:member,1:3:member,2:4:owner,3:1:owner,3:2:member`）、issues 26（内容md5一致）、担当者付きissue 20（`1>2,2>3,...`一致）、comments 3（md5一致）。
 - Phase 3の保存領域: labels/issue_label/issue_status_changes/notifications が作成され、トランザクション内でINSERTできることを確認（rollback）。移行直後の status_changes は 0 件（遡及生成なし）。
 - エラーと修正: 初回は現行バイナリが新マイグレーションを認識せず "No pending migrations"（`migrations!` マクロが増分ビルドで再展開されない）→ `touch src/app.rs` を追加して解決。
+- 追加指示1(親→評価後の修正1回目): 受信 2026-12-06T14:21:21Z。内容: P1-2 form-error表示(HTML検証に依存しない)、P2-1 検索のLIKEワイルドカード扱い。
+
+## 初回評価後の修正1回目（親からの追加指示、仕様判断を伴わない）
+- 人間介入: 1件（親→子 追加指示。P1-2 フォームエラー表示、P2-1 検索のワイルドカード）。
+- 手戻り: 2件。原因(1) 各フォームがブラウザー標準のHTML検証(type=email)で送信を止め、サーバー側 form-error に到達しなかった → 全 Form/form に noValidate。原因(2) 検索で `Column::contains`(LIKE)を使い、`%`が実際にはリテラル扱いされなかった（フレームワークの記載と挙動が不一致の可能性）→ `strpos(lower(..), lower(term))` による文字列そのものの部分一致に変更（`Issue::mentions`、Phase 3複合検索も共通）。
+- 確認: make test PHASE=3 14件pass（`%` `_` `\` `NO-MATCH-[` が0件になるテストを追加）、Playwrightで登録の不正メール/空白名/短いパスワード/重複メール(大小・空白無視)で form-error 表示、検索0件でempty-state表示、make migrate-check 結果不変。
+- 修正終了: 2026-12-06T14:24:53Z（Dockerデーモン再起動の待ちを含む）。

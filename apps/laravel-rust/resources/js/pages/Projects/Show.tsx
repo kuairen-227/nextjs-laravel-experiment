@@ -72,7 +72,7 @@ export default function Show({ project, issues, filters, labels, members }: Prop
                     ラベル管理
                 </Link>
 
-                <form
+                <form noValidate
                     role="search"
                     className="flex gap-2"
                     onSubmit={(event) => {
@@ -90,7 +90,7 @@ export default function Show({ project, issues, filters, labels, members }: Prop
                     </button>
                 </form>
 
-                <form
+                <form noValidate
                     aria-label="絞り込み"
                     className="grid gap-3 rounded border border-slate-200 bg-white p-4 sm:grid-cols-2"
                     onSubmit={(event) => {
