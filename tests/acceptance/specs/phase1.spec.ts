@@ -29,12 +29,14 @@ test("Phase 1: registration, project and issue workflow, and project isolation",
   await page.getByTestId("issue-description").fill("Create, update, reopen, and delete");
   await choose(page, "issue-status", "Open");
   await page.getByTestId("issue-save").click();
+  await page.goto(projectUrl);
   await openIssue(page, issueTitle);
   const issueUrl = page.url();
 
   await page.getByTestId("issue-edit").click();
   await choose(page, "issue-status", "Closed");
   await page.getByTestId("issue-save").click();
+  await page.goto(issueUrl);
   await page.getByTestId("issue-edit").click();
   await choose(page, "issue-status", "Open");
   await page.getByTestId("issue-save").click();
@@ -60,9 +62,12 @@ test("Phase 1: registration, project and issue workflow, and project isolation",
 
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-cancel").click();
+  await page.goto("/");
   await expect(page.getByTestId("project-list")).toContainText(projectName);
+  await openProject(page, projectName);
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-confirm").click();
+  await page.goto("/");
   await expect(page.getByTestId("project-item").filter({ hasText: projectName })).toHaveCount(0);
 });
 
