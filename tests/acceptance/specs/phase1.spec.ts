@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { choose, openRegistration, openProject, openIssue, password, signIn, signOut } from "./support.js";
+import { choose, openRegistration, openProject, openIssue, expectIssueSaved, password, signIn, signOut } from "./support.js";
 
 test("Phase 1: seeded login, project and issue CRUD, and project isolation", async ({ page }) => {
   await signIn(page, "alice@example.test");
