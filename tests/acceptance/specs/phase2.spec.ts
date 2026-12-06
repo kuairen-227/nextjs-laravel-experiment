@@ -22,6 +22,9 @@ test("Phase 2: membership, assignment, comments, pagination, search, and isolati
   await page.getByTestId("member-add").click();
   const charlie = page.getByTestId("member-item").filter({ hasText: "Charlie" });
   await expect(charlie).toBeVisible();
+  await page.getByTestId("member-email").fill("unknown@example.test");
+  await page.getByTestId("member-add").click();
+  await expect(page.getByTestId("form-error")).toBeVisible();
 
   const title = `E2E担当Issue-${Date.now()}`;
   await page.getByTestId("issue-create").click();
@@ -37,6 +40,8 @@ test("Phase 2: membership, assignment, comments, pagination, search, and isolati
 
   await signOut(page);
   await signIn(page, "bob@example.test");
+  await expect(page.getByTestId("project-list")).toContainText("チーム改善");
+  await expect(page.getByTestId("project-list")).toContainText("Issue Tracker開発");
   await page.goto(projectUrl);
   await expect(page.getByRole("heading", { name: "チーム改善" })).toBeVisible();
   await page.goto(issueUrl);
