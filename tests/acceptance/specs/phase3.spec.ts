@@ -25,6 +25,18 @@ async function selectPaletteColor(page) {
   return null;
 }
 
+async function setLabelState(page, label, enabled) {
+  const control = page.getByTestId("issue-labels");
+  if (await control.evaluate((element) => element.tagName.toLowerCase()) === "select") {
+    const selected = await control.locator("option:checked").allTextContents();
+    const isSelected = selected.some((value) => value.trim() === label);
+    if (enabled && !isSelected) await control.selectOption({ label });
+    if (!enabled && isSelected) await control.selectOption([]);
+    return;
+  }
+  await choose(page, "issue-labels", label);
+}
+
 async function expectRead(notification) {
   const read = await notification.evaluate((element) => {
     const text = element.textContent ?? "";
@@ -54,16 +66,16 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   const issueTitle = "認証フローのログイン画面を作る";
   await openIssue(page, issueTitle);
   await page.getByTestId("issue-edit").click();
-  await choose(page, "issue-labels", labelName);
+  await setLabelState(page, labelName, true);
   await saveIfFormIsOpen(page);
   await expect(page.getByTestId("issue-detail")).toContainText(labelName);
 
   await page.getByTestId("issue-edit").click();
-  await choose(page, "issue-labels", labelName);
+  await setLabelState(page, labelName, false);
   await saveIfFormIsOpen(page);
   await expect(page.getByTestId("issue-detail")).not.toContainText(labelName);
   await page.getByTestId("issue-edit").click();
-  await choose(page, "issue-labels", labelName);
+  await setLabelState(page, labelName, true);
   await saveIfFormIsOpen(page);
   await expect(page.getByTestId("issue-detail")).toContainText(labelName);
 
@@ -147,11 +159,14 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await expect(page.getByTestId("issue-list")).not.toContainText("認証フローのエラー表示を確認する");
   await expect(page.getByTestId("issue-list")).not.toContainText("サンプルIssue 003");
 
-  await choose(page, "filter-unassigned", "true");
+  await page.getByTestId("filter-clear").click();
+  await choose(page, "filter-unassigned", "担当者なし");
   await page.getByTestId("filter-apply").click();
+  await expect(page.getByTestId("issue-item").filter({ hasText: "サンプルIssue 005" })).toBeVisible();
   await expect(page.getByTestId("issue-item").filter({ hasText: issueTitle })).toHaveCount(0);
 
-  await page.getByTestId("filter-clear").click();
+  await page.goto("/");
+  await expect(page.getByTestId("project-list")).toBeVisible();
   await openProject(page, "Issue Tracker開発");
   await page.getByTestId("label-list").filter({ hasText: labelName }).getByTestId("label-delete").click();
   await expect(page.getByTestId("label-list")).not.toContainText(labelName);
