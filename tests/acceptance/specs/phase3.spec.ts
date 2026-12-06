@@ -52,6 +52,35 @@ async function setLabelState(page: Page, label: string, enabled: boolean) {
   await choose(page, "issue-labels", label);
 }
 
+/**
+ * Issueへのラベル付与状態を画面で確認する。契約は付与状態を画面で確認できることだけを要求し、
+ * 表示位置（issue-detail内か、ラベル操作部品の選択状態か）は実装に任せる。
+ * ラベル操作部品が表示されていれば、その選択状態で判定し、なければ issue-detail の表示で判定する。
+ */
+async function expectLabelState(page: Page, label: string, enabled: boolean) {
+  const detail = page.getByTestId("issue-detail");
+  await expect(detail).toBeVisible();
+  const control = page.getByTestId("issue-labels");
+  if (await control.isVisible().catch(() => false)) {
+    const tag = await control.evaluate((element) => element.tagName.toLowerCase());
+    if (tag === "select") {
+      const selected = control.locator("option:checked").filter({ hasText: label });
+      await expect(selected).toHaveCount(enabled ? 1 : 0);
+      return;
+    }
+    const checkbox = page.getByRole("checkbox", { name: label });
+    if (enabled) await expect(checkbox).toBeChecked();
+    else {
+      await expect
+        .poll(async () => (await checkbox.count()) === 0 || !(await checkbox.first().isChecked()))
+        .toBe(true);
+    }
+    return;
+  }
+  if (enabled) await expect(detail).toContainText(label);
+  else await expect(detail).not.toContainText(label);
+}
+
 async function saveIfFormIsOpen(page: Page) {
   const save = page.getByTestId("issue-save");
   if (await save.isVisible().catch(() => false)) {
@@ -95,17 +124,17 @@ test("P3-1 ラベル: 固定パレット・作成・同名の拒否・付与と�
   await page.getByTestId("issue-edit").click();
   await setLabelState(page, labelName, true);
   await saveIfFormIsOpen(page);
-  await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+  await expectLabelState(page, labelName, true);
 
   await page.getByTestId("issue-edit").click();
   await setLabelState(page, labelName, false);
   await saveIfFormIsOpen(page);
-  await expect(page.getByTestId("issue-detail")).not.toContainText(labelName);
+  await expectLabelState(page, labelName, false);
 
   await page.getByTestId("issue-edit").click();
   await setLabelState(page, labelName, true);
   await saveIfFormIsOpen(page);
-  await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+  await expectLabelState(page, labelName, true);
 
   // ラベルを削除すると、Issueへの付与も消える。削除に確認操作は要求しない。
   await page.goto("/");
@@ -116,7 +145,7 @@ test("P3-1 ラベル: 固定パレット・作成・同名の拒否・付与と�
   await page.goto("/");
   await openProject(page, "Issue Tracker開発");
   await openIssueViaSearch(page, SEED_ISSUE);
-  await expect(page.getByTestId("issue-detail")).not.toContainText(labelName);
+  await expectLabelState(page, labelName, false);
 });
 
 test("P3-2 状態履歴: 変更ごとに新しい順で記録され、同じ状態への更新では増えない", async ({ page }) => {
@@ -233,6 +262,8 @@ test("P3-4 複合検索: キーワード・状態・担当者・ラベルをAND�
   await addMember(page, "charlie@example.test");
   await expect(page.getByTestId("member-item").filter({ hasText: "Charlie" })).toBeVisible();
 
+  await page.goto(projectUrl);
+  await expect(page.getByTestId("project-detail")).toBeVisible();
   await openLabelManagement(page);
   await createLabel(page, labelName);
 
@@ -251,7 +282,7 @@ test("P3-4 複合検索: キーワード・状態・担当者・ラベルをAND�
     await page.getByTestId("issue-edit").click();
     await setLabelState(page, labelName, true);
     await saveIfFormIsOpen(page);
-    await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+    await expectLabelState(page, labelName, true);
   }
 
   const items = page.getByTestId("issue-item");

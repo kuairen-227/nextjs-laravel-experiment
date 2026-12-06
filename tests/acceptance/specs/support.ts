@@ -61,16 +61,20 @@ export async function openIssueFilters(page: Page) {
 
 export async function openLabelManagement(page: Page) {
   const labelName = page.getByTestId("label-name");
-  if (!(await labelName.isVisible().catch(() => false))) {
-    await page.getByTestId("label-management-open").click();
-  }
+  const entry = page.getByTestId("label-management-open");
+  // 描画待ち: 入口か管理フォームのどちらかが現れてから判定する（即時判定による競合を避ける）。
+  await expect(labelName.or(entry).first()).toBeVisible();
+  if (!(await labelName.isVisible().catch(() => false))) await entry.click();
   await expect(labelName).toBeVisible();
 }
 
 export async function openMembers(page: Page) {
   const entry = page.getByTestId("project-members-open");
-  if (await entry.isVisible().catch(() => false)) await entry.click();
-  await expect(page.getByTestId("member-list")).toBeVisible();
+  const list = page.getByTestId("member-list");
+  // 描画待ち: 入口かメンバー一覧のどちらかが現れてから判定する（即時判定による競合を避ける）。
+  await expect(list.or(entry).first()).toBeVisible();
+  if (!(await list.isVisible().catch(() => false))) await entry.click();
+  await expect(list).toBeVisible();
 }
 
 export async function openIssue(page: Page, title: string) {
