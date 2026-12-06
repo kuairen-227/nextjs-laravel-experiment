@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { choose, openProject, openIssue, signIn, signOut } from "./support.js";
+import { choose, openProject, openMembers, openIssue, signIn, signOut } from "./support.js";
 
 test("Phase 2: search, pagination, membership, assignment, comments, and isolation", async ({ page }) => {
   await signIn(page, "alice@example.test");
@@ -92,8 +92,15 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
   await expect(page.getByRole("heading", { name: "チーム改善" })).toBeVisible();
   await expect(page.getByTestId("project-edit")).toHaveCount(0);
   await expect(page.getByTestId("project-delete")).toHaveCount(0);
-  await expect(page.getByTestId("member-add")).toHaveCount(0);
-  await expect(page.getByTestId("member-remove")).toHaveCount(0);
+  const memberEntry = page.getByTestId("project-members-open");
+  if (await memberEntry.isVisible().catch(() => false)) {
+    await openMembers(page);
+    await expect(page.getByTestId("member-add")).toHaveCount(0);
+    await expect(page.getByTestId("member-remove")).toHaveCount(0);
+  } else {
+    await expect(page.getByTestId("member-add")).toHaveCount(0);
+    await expect(page.getByTestId("member-remove")).toHaveCount(0);
+  }
   await page.goto(issueUrl);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await page.getByTestId("comment-body").fill("Bobのコメント");
@@ -103,7 +110,7 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
   await signOut(page);
   await signIn(page, "alice@example.test");
   await page.goto(projectUrl);
-  await expect(page.getByTestId("member-list")).toBeVisible();
+  await openMembers(page);
   await page.getByTestId("member-item").filter({ hasText: "Charlie" }).getByTestId("member-remove").click();
   await expect(page.getByTestId("member-item").filter({ hasText: "Charlie" })).toHaveCount(0);
   await page.goto(projectUrl);
@@ -136,6 +143,7 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
 test("Phase 2: non-members cannot be assigned; comment does not reorder issues", async ({ page }) => {
   await signIn(page, "alice@example.test");
   await openProject(page, "チーム改善");
+  const projectUrl = page.url();
 
   const suffix = Date.now();
   const first = `順序確認-A-${suffix}`;
