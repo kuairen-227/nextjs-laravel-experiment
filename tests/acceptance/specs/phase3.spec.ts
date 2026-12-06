@@ -32,7 +32,20 @@ async function createLabel(page: Page, name: string) {
   await expect(page.getByTestId("label-item").filter({ hasText: name })).toHaveCount(1);
 }
 
+/**
+ * ラベル操作部品を操作できる状態にする。契約は部品の位置（詳細画面に常にある／編集操作の先にある）を
+ * 限定しないため、表示されていなければ issue-edit から進む。
+ */
+async function revealLabelControl(page: Page) {
+  const control = page.getByTestId("issue-labels");
+  const edit = page.getByTestId("issue-edit");
+  await expect(control.or(edit).first()).toBeVisible();
+  if (!(await control.isVisible().catch(() => false))) await edit.click();
+  await expect(control).toBeVisible();
+}
+
 async function setLabelState(page: Page, label: string, enabled: boolean) {
+  await revealLabelControl(page);
   const control = page.getByTestId("issue-labels");
   const tag = await control.evaluate((element) => element.tagName.toLowerCase());
   if (tag === "select") {
@@ -121,17 +134,14 @@ test("P3-1 ラベル: 固定パレット・作成・同名の拒否・付与と�
   await page.goto("/");
   await openProject(page, "Issue Tracker開発");
   await openIssueViaSearch(page, SEED_ISSUE);
-  await page.getByTestId("issue-edit").click();
   await setLabelState(page, labelName, true);
   await saveIfFormIsOpen(page);
   await expectLabelState(page, labelName, true);
 
-  await page.getByTestId("issue-edit").click();
   await setLabelState(page, labelName, false);
   await saveIfFormIsOpen(page);
   await expectLabelState(page, labelName, false);
 
-  await page.getByTestId("issue-edit").click();
   await setLabelState(page, labelName, true);
   await saveIfFormIsOpen(page);
   await expectLabelState(page, labelName, true);
@@ -279,7 +289,6 @@ test("P3-4 複合検索: キーワード・状態・担当者・ラベルをAND�
   for (const title of [titles.match, titles.wrongAssignee, titles.wrongStatus, titles.wrongKeyword]) {
     await page.goto(projectUrl);
     await openIssue(page, title);
-    await page.getByTestId("issue-edit").click();
     await setLabelState(page, labelName, true);
     await saveIfFormIsOpen(page);
     await expectLabelState(page, labelName, true);
