@@ -1,4 +1,4 @@
-# Issue Tracker 比較実験仕様
+# 比較実験仕様
 
 - [共通仕様 v1.0](common-spec-v1.md) — 公式Laravel Go / Laravel Rust / Next.js Goを比較対象として定義する共通仕様。
 - [Phase 1 ブリーフ](phase-1/phase-1-brief.md)
