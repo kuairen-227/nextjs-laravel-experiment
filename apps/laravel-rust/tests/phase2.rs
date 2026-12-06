@@ -101,6 +101,9 @@ async fn search_is_scoped_to_the_project_and_paginated(app: Application) -> lara
 
     app.get(&url).acting_as(&alice).await.assert_inertia().component("Projects/Show").equals("issues.total", 25);
     app.get(format!("{url}?q=認証+24&page=1")).acting_as(&alice).await.assert_inertia().equals("issues.total", 1);
+    for term in ["%25", "_", "%5C", "NO-MATCH-%5B", "認証+%25"] {
+        app.get(format!("{url}?q={term}")).acting_as(&alice).await.assert_inertia().equals("issues.total", 0);
+    }
     app.get(format!("{url}?q=zzz")).acting_as(&alice).await.assert_inertia().equals("issues.total", 0);
     app.get(format!("{url}?page=2")).acting_as(&alice).await.assert_inertia().equals("issues.current_page", 2);
 

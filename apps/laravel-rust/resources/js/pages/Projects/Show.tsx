@@ -12,6 +12,8 @@ export default function Show({ project, issues, filters, labels, members }: Prop
     const [confirming, setConfirming] = useState(false);
     const isOwner = project.role === 'owner';
     const base = `/projects/${project.id}`;
+    const [keyword, setKeyword] = useState(q ?? '');
+    const search = (term: string) => router.get(base, term ? { q: term } : {}, { preserveState: true, preserveScroll: true });
     const goTo = (page: number) => router.get(base, { ...activeFilters(filters), page });
 
     return (
@@ -72,25 +74,33 @@ export default function Show({ project, issues, filters, labels, members }: Prop
                     ラベル管理
                 </Link>
 
-                <form
+                <form noValidate
                     role="search"
                     className="flex gap-2"
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const keyword = new FormData(event.currentTarget).get('q');
-                        router.get(base, keyword ? { q: keyword } : {});
+                        search(keyword);
                     }}
                 >
                     <label htmlFor="issue-search" className="sr-only">
                         タイトル・説明を検索
                     </label>
-                    <input id="issue-search" data-testid="issue-search" name="q" type="search" placeholder="タイトル・説明を検索" defaultValue={q ?? ''} className={inputClass} />
+                    <input
+                        id="issue-search"
+                        data-testid="issue-search"
+                        name="q"
+                        type="search"
+                        placeholder="タイトル・説明を検索"
+                        value={keyword}
+                        onChange={(event) => setKeyword(event.target.value)}
+                        className={inputClass}
+                    />
                     <button type="submit" data-testid="issue-search-submit" className={subtleButtonClass}>
                         検索
                     </button>
                 </form>
 
-                <form
+                <form noValidate
                     aria-label="絞り込み"
                     className="grid gap-3 rounded border border-slate-200 bg-white p-4 sm:grid-cols-2"
                     onSubmit={(event) => {

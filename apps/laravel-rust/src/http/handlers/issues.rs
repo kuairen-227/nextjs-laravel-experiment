@@ -43,7 +43,7 @@ pub async fn list(project: &Project, filters: &IssueFilters) -> laravel::Result<
         .order_by(Issue::id.desc());
 
     for term in filters.q.as_deref().unwrap_or_default().split_whitespace() {
-        query = query.filter(Issue::title.contains(term) | Issue::description.contains(term));
+        query = query.filter(Issue::mentions(term));
     }
 
     if let Some(status) = filters.status {

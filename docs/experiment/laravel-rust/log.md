@@ -17,3 +17,18 @@
 - 保持を確認した件数/代表値（移行前後で完全一致）: users 4（alice/bob/charlie/dave）、projects 3、memberships 6（`1:1:owner,1:2:member,1:3:member,2:4:owner,3:1:owner,3:2:member`）、issues 26（内容md5一致）、担当者付きissue 20（`1>2,2>3,...`一致）、comments 3（md5一致）。
 - Phase 3の保存領域: labels/issue_label/issue_status_changes/notifications が作成され、トランザクション内でINSERTできることを確認（rollback）。移行直後の status_changes は 0 件（遡及生成なし）。
 - エラーと修正: 初回は現行バイナリが新マイグレーションを認識せず "No pending migrations"（`migrations!` マクロが増分ビルドで再展開されない）→ `touch src/app.rs` を追加して解決。
+- 追加指示1(親→評価後の修正1回目): 受信 2026-12-06T14:21:21Z。内容: P1-2 form-error表示(HTML検証に依存しない)、P2-1 検索のLIKEワイルドカード扱い。
+
+## 初回評価後の修正1回目（親からの追加指示、仕様判断を伴わない）
+- 人間介入: 1件（親→子 追加指示。P1-2 フォームエラー表示、P2-1 検索のワイルドカード）。
+- 手戻り: 2件。原因(1) 各フォームがブラウザー標準のHTML検証(type=email)で送信を止め、サーバー側 form-error に到達しなかった → 全 Form/form に noValidate。原因(2) 検索で `Column::contains`(LIKE)を使い、`%`が実際にはリテラル扱いされなかった（フレームワークの記載と挙動が不一致の可能性）→ `strpos(lower(..), lower(term))` による文字列そのものの部分一致に変更（`Issue::mentions`、Phase 3複合検索も共通）。
+- 確認: make test PHASE=3 14件pass（`%` `_` `\` `NO-MATCH-[` が0件になるテストを追加）、Playwrightで登録の不正メール/空白名/短いパスワード/重複メール(大小・空白無視)で form-error 表示、検索0件でempty-state表示、make migrate-check 結果不変。
+- 修正終了: 2026-12-06T14:24:53Z（Dockerデーモン再起動の待ちを含む）。
+- 追加指示2(最終修正2回目): 受信 2026-12-06T14:54:22Z。内容: P2-1 連続検索で2回目の検索語が反映されない件(phase2.spec.ts:82)
+
+## 初回評価後の修正2回目（最終・親からの追加指示、仕様判断を伴わない）
+- 人間介入: 1件（親→子 追加指示。連続検索で2回目の検索語が反映されない）。
+- 原因: 手元のPlaywright（fill→送信を10通りの検索語×click/Enter/待ちなしの3方式）では旧実装でも再現できず、**根本原因は特定できていない**。疑われた構造的弱点は、検索欄が非制御入力(defaultValue + FormData読み取り)で、Inertiaの再描画と入力値が結び付いていなかった点。
+- 修正: 検索欄を制御入力(React state)にし、送信は state の値を使い `router.get(..., {preserveState: true, preserveScroll: true})` で発行。連続検索でも入力値が巻き戻らない構造にした。
+- 再発確認: 連続検索の自作スクリプト（'サンプルissue 003'→'%'→'サンプルissue 003'→'%'→'_'→'認証'→'%'→'NO-MATCH-['…を click/Enter/待ち無し で計30回）で、結果件数と入力値の不一致 0 件。make test PHASE=3 は14件pass。
+- 所要: 約数分（終了 2026-12-06T14:55:55Z）。
