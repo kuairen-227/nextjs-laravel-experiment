@@ -16,7 +16,7 @@ Laravel Go/RustはLaravel公式のフレームワークそのものを対象と�
 
 ## 共通仕様と評価
 
-- [Issue Tracker共通仕様 v1](docs/spec/common-spec-v1.md) — 画面、機能、論理データ、業務ルール、Phase 1〜3、受け入れ条件
+- [Issue Tracker共通仕様 v1.0](docs/spec/common-spec-v1.md) — 画面、機能、論理データ、業務ルール、Phase 1〜3、受け入れ条件
 - [実験運用ルール](docs/spec/experiment-operations.md)
 - [Phase別ブリーフ、seed、UIテスト契約](docs/spec/README.md)
 - [共通Playwright受け入れスイート](tests/acceptance/README.md)
