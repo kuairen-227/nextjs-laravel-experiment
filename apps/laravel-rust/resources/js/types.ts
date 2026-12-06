@@ -18,6 +18,7 @@ export type Issue = {
     status: IssueStatus;
     created_by: { name: string; former: boolean };
     assignee: UserRef | null;
+    labels: Label[];
     created_at: string;
     updated_at: string;
 };
@@ -32,3 +33,9 @@ export type Comment = {
 };
 
 export type Paged<T> = { items: T[]; current_page: number; last_page: number; total: number };
+
+export type Label = { id: number; name: string; color: string };
+
+export type StatusChange = { id: number; from: IssueStatus; to: IssueStatus; changed_by: string; changed_at: string };
+
+export type Filters = { q: string | null; status: IssueStatus | null; assignee: number | null; unassigned: boolean; label: number | null };

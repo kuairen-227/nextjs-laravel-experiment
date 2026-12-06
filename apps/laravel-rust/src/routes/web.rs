@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{comments, home, issues, members, projects, registrations, sessions};
+use crate::http::handlers::{
+    comments, home, issue_labels, issues, labels, members, notifications, projects, registrations, sessions,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
@@ -31,6 +33,15 @@ pub fn routes(route: &mut Router) {
         route.put("/projects/{project}/issues/{issue}", issues::update);
         route.delete("/projects/{project}/issues/{issue}", issues::destroy);
         route.post("/projects/{project}/issues/{issue}/comments", comments::store);
+
+        route.put("/projects/{project}/issues/{issue}/labels", issue_labels::update);
+
+        route.get("/projects/{project}/labels", labels::index);
+        route.post("/projects/{project}/labels", labels::store);
+        route.delete("/projects/{project}/labels/{label}", labels::destroy);
+
+        route.get("/notifications", notifications::index);
+        route.get("/notifications/{notification}", notifications::show);
 
         route.get("/projects/{project}/members", members::index);
         route.post("/projects/{project}/members", members::store);

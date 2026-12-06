@@ -7,3 +7,4 @@
 - Phase 1 完了(実装・make相当のcargo test --test phase1: 5件pass、Playwright手動スモーク確認): 2026-12-06T12:58:04Z。手戻り: なし。親への質問: なし。
 - Phase 2 開始: 2026-12-06T12:58:35Z
 - Phase 2 完了(cargo test --test phase1 --test phase2: 9件pass、Playwright手動スモーク確認): 2026-12-06T13:00:24Z。手戻り: テストのAPI名誤り1回(assert_inertiaのメソッド名、数分)。親への質問: なし。
+- Phase 3 開始: 2026-12-06T13:00:35Z (Phase 2 commit SHA: 050c793b120e587af6c0773dc04b4bde5bcca2afcc030ddaf7999af7683883aa)

@@ -17,6 +17,9 @@ export default function App({ children }: { children: ReactNode }) {
                     <Link href="/" className={linkClass}>
                         プロジェクト一覧
                     </Link>
+                    <Link href="/notifications" data-testid="notification-open" className={linkClass}>
+                        通知
+                    </Link>
                     <span className="ml-auto text-sm text-slate-600" data-testid="current-user">
                         {auth?.name}
                     </span>

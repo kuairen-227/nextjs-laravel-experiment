@@ -1,7 +1,10 @@
 pub mod comments;
 pub mod home;
+pub mod issue_labels;
 pub mod issues;
+pub mod labels;
 pub mod members;
+pub mod notifications;
 pub mod projects;
 pub mod registrations;
 pub mod sessions;

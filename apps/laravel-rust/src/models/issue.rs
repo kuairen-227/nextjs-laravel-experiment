@@ -1,9 +1,9 @@
-use laravel::model::{BelongsTo, HasMany, model, update};
+use laravel::model::{BelongsTo, BelongsToMany, HasMany, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Comment, Project, User};
+use crate::models::{Comment, IssueStatusChange, Label, Project, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 pub enum IssueStatus {
@@ -31,6 +31,10 @@ pub struct Issue {
     pub assignee: BelongsTo<Option<User>>,
     #[has_many]
     pub comments: HasMany<Comment>,
+    #[belongs_to_many]
+    pub labels: BelongsToMany<Label>,
+    #[has_many]
+    pub status_changes: HasMany<IssueStatusChange>,
 }
 
 impl Issue {

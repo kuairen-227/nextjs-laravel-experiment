@@ -38,3 +38,10 @@
 - メンバー管理は `/projects/{p}/members`（オーナーのみ、他は404）。メンバー削除時は `Issue::unassign` で担当を外し、作成Issue・コメントは保持して作者を「元メンバー」表示。
 - 検索は `#[laravel::query]` の `q` を空白分割し、語ごとに title/description の `contains`（大文字小文字非区別のLIKE、記号はエスケープ済み）をANDで結合。1ページ20件、`updated_at desc, id desc`。ページ移動時は `q` を維持。
 - ページネーション操作は前/次ボタン（端では無効化）。
+
+## Phase 3 判断
+- ラベル: `labels` + 結合表 `issue_label`（`belongs_to_many` + `sync`）。名前の大文字小文字非区別の一意性は `unique index (project_id, lower(name))`（マイグレーション内の生SQL）とアプリ側チェックの二重。色は8色パレット外をサーバーで拒否。付与・解除はIssue詳細のチェックボックスで即時反映（楽観的更新＋PUT）。編集フォームには含めない。
+- 状態履歴: `issue_status_changes`。`issues::update` で `db::transaction` 内に更新と履歴作成を行い、同状態では作らない。表示は新しい順。
+- 通知: `notifications`（受信者・コメント・Issue参照、`read_at`）。`comments::store` が同一トランザクション内で、担当者がいて投稿者本人でない場合のみ1件作成。一覧は本人のみ。`GET /notifications/{id}` が既読化してIssueへリダイレクト（GETで副作用を持つ設計は、通知を開く操作で既読化する要件を1操作で満たすための判断）。参加者でなくなったIssueの通知は本文を伏せる。
+- 複合検索: `q/status/assignee/unassigned/label` をAND結合。キーワードのみのPhase 2検索フォーム（`issue-search`）も残し、絞り込みフォームに `filter-*` を置く。
+- 公式機能の制約: `migrations!` マクロはマイグレーションファイル追加を増分ビルドで検知しないため、Makefileの`build`と`migrate-check`で `src/app.rs` をtouchしている（初回ビルドや新規cloneでは不要）。

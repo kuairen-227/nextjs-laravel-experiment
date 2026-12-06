@@ -1,7 +1,8 @@
+use laravel::db;
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::models::{Comment, Issue, Project, User};
+use crate::models::{Comment, Issue, Notification, NotificationKind, Project, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -21,7 +22,22 @@ pub async fn store(
     let project = Project::find_for(&user, project_id).await?;
     let issue = Issue::find_in(&project, issue_id).await?;
 
-    create!(Comment { issue_id: issue.id, user_id: user.id, body: &form.body }).await?;
+    db::transaction(async |_| {
+        let comment = create!(Comment { issue_id: issue.id, user_id: user.id, body: &form.body }).await?;
+
+        if let Some(assignee_id) = issue.assignee_id.filter(|id| *id != user.id) {
+            create!(Notification {
+                user_id: assignee_id,
+                kind: NotificationKind::Comment,
+                issue_id: issue.id,
+                comment_id: comment.id,
+            })
+            .await?;
+        }
+
+        Ok(())
+    })
+    .await?;
 
     Ok(Redirect::to(format!("/projects/{}/issues/{}", project.id, issue.id)))
 }

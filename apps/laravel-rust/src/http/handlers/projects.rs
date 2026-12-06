@@ -54,13 +54,17 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     let project = Project::find_for(&user, id).await?;
     let issues = issues::list(&project, &filters).await?;
+    let labels = issues::project_labels(&project).await?;
+    let members = issues::project_members(&project).await?;
 
     Ok(inertia::render(
         "Projects/Show",
         props! {
             project => ProjectView::new(&project, project.role_of(&user)),
             issues,
-            q => filters.q,
+            filters,
+            labels,
+            members,
         },
     ))
 }

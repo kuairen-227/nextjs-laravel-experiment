@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::models::{Comment, Issue, IssueStatus, Project, Role, User};
+use crate::models::{Comment, Issue, IssueStatus, IssueStatusChange, Label, Project, Role, User};
 use crate::support::time::jst;
 
 #[derive(Serialize)]
@@ -44,6 +44,7 @@ pub struct IssueView {
     pub status: IssueStatus,
     pub created_by: AuthorView,
     pub assignee: Option<UserRef>,
+    pub labels: Vec<LabelView>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -69,8 +70,43 @@ impl IssueView {
                 former: !participants.contains(&issue.created_by_id),
             },
             assignee: issue.assignee.try_loaded().and_then(|assignee| assignee.as_ref()).map(UserRef::from),
+            labels: issue.labels.try_loaded().map(|labels| labels.iter().map(LabelView::from).collect()).unwrap_or_default(),
             created_at: jst(issue.created_at),
             updated_at: jst(issue.updated_at),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct LabelView {
+    pub id: u64,
+    pub name: String,
+    pub color: String,
+}
+
+impl From<&Label> for LabelView {
+    fn from(label: &Label) -> Self {
+        LabelView { id: label.id, name: label.name.clone(), color: label.color.clone() }
+    }
+}
+
+#[derive(Serialize)]
+pub struct StatusChangeView {
+    pub id: u64,
+    pub from: IssueStatus,
+    pub to: IssueStatus,
+    pub changed_by: String,
+    pub changed_at: String,
+}
+
+impl StatusChangeView {
+    pub fn new(change: &IssueStatusChange) -> Self {
+        StatusChangeView {
+            id: change.id,
+            from: change.from_status,
+            to: change.to_status,
+            changed_by: change.changed_by.try_loaded().map(|user| user.name.clone()).unwrap_or_default(),
+            changed_at: jst(change.created_at),
         }
     }
 }

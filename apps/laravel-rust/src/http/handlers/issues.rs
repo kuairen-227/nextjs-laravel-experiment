@@ -1,11 +1,12 @@
 use laravel::inertia::{self, Page, props};
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
 use laravel::validation::invalid;
 
-use crate::http::resources::{CommentView, IssueView, Paged, ProjectView, UserRef};
-use crate::models::{Comment, Issue, IssueStatus, Project, ProjectMembership, User};
+use crate::http::resources::{CommentView, IssueView, LabelView, Paged, ProjectView, StatusChangeView, UserRef};
+use crate::models::{Comment, Issue, IssueStatus, IssueStatusChange, Label, Project, ProjectMembership, User};
 
 #[laravel::input(fills = Issue)]
 #[validate(authenticated)]
@@ -22,8 +23,14 @@ pub struct IssueForm {
 }
 
 #[laravel::query]
+#[derive(serde::Serialize)]
 pub struct IssueFilters {
     pub q: Option<String>,
+    pub status: Option<IssueStatus>,
+    pub assignee: Option<u64>,
+    #[default]
+    pub unassigned: bool,
+    pub label: Option<u64>,
 }
 
 const PER_PAGE: u64 = 20;
@@ -31,12 +38,28 @@ const PER_PAGE: u64 = 20;
 pub async fn list(project: &Project, filters: &IssueFilters) -> laravel::Result<Paged<IssueView>> {
     let mut query = Issue::query()
         .filter(Issue::project_id.eq(project.id))
-        .with((Issue::created_by, Issue::assignee))
+        .with((Issue::created_by, Issue::assignee, Issue::labels))
         .order_by(Issue::updated_at.desc())
         .order_by(Issue::id.desc());
 
     for term in filters.q.as_deref().unwrap_or_default().split_whitespace() {
         query = query.filter(Issue::title.contains(term) | Issue::description.contains(term));
+    }
+
+    if let Some(status) = filters.status {
+        query = query.filter(Issue::status.eq(status));
+    }
+
+    if let Some(assignee) = filters.assignee {
+        query = query.filter(Issue::assignee_id.eq(assignee));
+    }
+
+    if filters.unassigned {
+        query = query.filter(Issue::assignee_id.is_null());
+    }
+
+    if let Some(label) = filters.label {
+        query = query.has_where(Issue::labels, Label::id.eq(label));
     }
 
     let page = query.paginate(PER_PAGE).await?;
@@ -91,6 +114,16 @@ pub async fn show(
         .get()
         .await?;
     let comments: Vec<CommentView> = comments.iter().map(|comment| CommentView::new(comment, &participants)).collect();
+    let status_changes: Vec<StatusChangeView> = IssueStatusChange::query()
+        .filter(IssueStatusChange::issue_id.eq(issue.id))
+        .with(IssueStatusChange::changed_by)
+        .order_by(IssueStatusChange::id.desc())
+        .get()
+        .await?
+        .iter()
+        .map(StatusChangeView::new)
+        .collect();
+    let labels = project_labels(&project).await?;
 
     Ok(inertia::render(
         "Issues/Show",
@@ -98,6 +131,8 @@ pub async fn show(
             project => ProjectView::new(&project, project.role_of(&user)),
             issue => IssueView::new(&issue, &participants),
             comments,
+            status_changes,
+            labels,
         },
     ))
 }
@@ -130,7 +165,25 @@ pub async fn update(
     let mut issue = Issue::find_in(&project, issue_id).await?;
     ensure_assignable(&project, form.assignee_id).await?;
 
-    update!(issue { ..form }).await?;
+    let previous = issue.status;
+    let next = form.status;
+
+    db::transaction(async |_| {
+        update!(issue { ..form }).await?;
+
+        if previous != next {
+            create!(IssueStatusChange {
+                issue_id: issue.id,
+                from_status: previous,
+                to_status: next,
+                changed_by_id: user.id,
+            })
+            .await?;
+        }
+
+        Ok(())
+    })
+    .await?;
 
     Ok(Redirect::to(format!("/projects/{}/issues/{}", project.id, issue.id)))
 }
@@ -149,7 +202,7 @@ pub async fn destroy(
 
 async fn find_with_author(project: &Project, id: u64) -> laravel::Result<Issue> {
     Issue::query()
-        .with((Issue::created_by, Issue::assignee))
+        .with((Issue::created_by, Issue::assignee, Issue::labels))
         .filter(Issue::id.eq(id) & Issue::project_id.eq(project.id))
         .first()
         .await?
@@ -175,4 +228,19 @@ async fn ensure_assignable(project: &Project, assignee_id: Option<u64>) -> larav
     }
 
     Ok(())
+}
+
+pub async fn project_labels(project: &Project) -> laravel::Result<Vec<LabelView>> {
+    let labels = Label::query()
+        .filter(Label::project_id.eq(project.id))
+        .order_by(Label::name)
+        .order_by(Label::id)
+        .get()
+        .await?;
+
+    Ok(labels.iter().map(LabelView::from).collect())
+}
+
+pub async fn project_members(project: &Project) -> laravel::Result<Vec<UserRef>> {
+    members(project).await
 }

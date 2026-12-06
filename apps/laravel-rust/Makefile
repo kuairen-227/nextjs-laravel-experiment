@@ -26,6 +26,8 @@ build: toolchain
 	@./scripts/setup-env.sh
 	@[ -d node_modules ] || npm ci
 	npm run build
+	@# The migrations! macro reads database/migrations at expansion time, which cargo does not track.
+	@touch src/app.rs
 	cargo build
 
 start: stop

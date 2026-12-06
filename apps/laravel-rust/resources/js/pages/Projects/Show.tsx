@@ -1,14 +1,18 @@
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { EmptyState, buttonClass, inputClass, dangerButtonClass, subtleButtonClass } from '../../components/ui';
+import { EmptyState, Field, buttonClass, inputClass, linkClass, dangerButtonClass, subtleButtonClass } from '../../components/ui';
 import App from '../../layouts/App';
-import { type Issue, type Paged, type Project, roleLabel } from '../../types';
+import { type Filters, type Issue, type Label, type Paged, type Project, type UserRef, roleLabel } from '../../types';
 
-export default function Show({ project, issues, q }: { project: Project; issues: Paged<Issue>; q: string | null }) {
+type Props = { project: Project; issues: Paged<Issue>; filters: Filters; labels: Label[]; members: UserRef[] };
+
+export default function Show({ project, issues, filters, labels, members }: Props) {
+    const q = filters.q;
     const [confirming, setConfirming] = useState(false);
     const isOwner = project.role === 'owner';
-    const goTo = (page: number) => router.get(`/projects/${project.id}`, { ...(q ? { q } : {}), page });
+    const base = `/projects/${project.id}`;
+    const goTo = (page: number) => router.get(base, { ...activeFilters(filters), page });
 
     return (
         <App>
@@ -64,17 +68,21 @@ export default function Show({ project, issues, q }: { project: Project; issues:
                     </Link>
                 </div>
 
+                <Link href={`${base}/labels`} data-testid="label-management-open" className={linkClass}>
+                    ラベル管理
+                </Link>
+
                 <form
                     role="search"
                     className="flex gap-2"
                     onSubmit={(event) => {
                         event.preventDefault();
                         const keyword = new FormData(event.currentTarget).get('q');
-                        router.get(`/projects/${project.id}`, keyword ? { q: keyword } : {});
+                        router.get(base, keyword ? { q: keyword } : {});
                     }}
                 >
                     <label htmlFor="issue-search" className="sr-only">
-                        キーワード検索
+                        タイトル・説明を検索
                     </label>
                     <input id="issue-search" data-testid="issue-search" name="q" type="search" placeholder="タイトル・説明を検索" defaultValue={q ?? ''} className={inputClass} />
                     <button type="submit" data-testid="issue-search-submit" className={subtleButtonClass}>
@@ -82,10 +90,70 @@ export default function Show({ project, issues, q }: { project: Project; issues:
                     </button>
                 </form>
 
+                <form
+                    aria-label="絞り込み"
+                    className="grid gap-3 rounded border border-slate-200 bg-white p-4 sm:grid-cols-2"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const data = new FormData(event.currentTarget);
+                        const params: Record<string, string> = {};
+                        for (const key of ['q', 'status', 'assignee', 'label']) {
+                            const value = data.get(key);
+                            if (value) params[key] = String(value);
+                        }
+                        if (data.get('unassigned')) params.unassigned = '1';
+                        router.get(base, params);
+                    }}
+                    key={JSON.stringify(filters)}
+                >
+                    <Field id="filter-keyword" label="キーワード">
+                        <input id="filter-keyword" data-testid="filter-keyword" name="q" type="text" defaultValue={filters.q ?? ''} className={inputClass} />
+                    </Field>
+                    <Field id="filter-status" label="状態">
+                        <select id="filter-status" data-testid="filter-status" name="status" defaultValue={filters.status ?? ''} className={inputClass}>
+                            <option value="">すべて</option>
+                            <option value="Open">Open</option>
+                            <option value="Closed">Closed</option>
+                        </select>
+                    </Field>
+                    <Field id="filter-assignee" label="担当者">
+                        <select id="filter-assignee" data-testid="filter-assignee" name="assignee" defaultValue={filters.assignee ?? ''} className={inputClass}>
+                            <option value="">指定なし</option>
+                            {members.map((member) => (
+                                <option key={member.id} value={member.id}>
+                                    {member.name}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                    <Field id="filter-label" label="ラベル">
+                        <select id="filter-label" data-testid="filter-label" name="label" defaultValue={filters.label ?? ''} className={inputClass}>
+                            <option value="">指定なし</option>
+                            {labels.map((label) => (
+                                <option key={label.id} value={label.id}>
+                                    {label.name}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                    <label className="flex items-center gap-2 text-sm">
+                        <input data-testid="filter-unassigned" name="unassigned" type="checkbox" defaultChecked={filters.unassigned} />
+                        担当者なし
+                    </label>
+                    <div className="flex gap-3 sm:col-span-2">
+                        <button type="submit" data-testid="filter-apply" className={buttonClass}>
+                            絞り込む
+                        </button>
+                        <button type="button" data-testid="filter-clear" className={subtleButtonClass} onClick={() => router.get(base)}>
+                            条件をクリア
+                        </button>
+                    </div>
+                </form>
+
                 <div data-testid="issue-list" className="space-y-2">
                     {issues.items.length === 0 && (
                         <EmptyState>
-                            {q ? '条件に一致するIssueがありません。' : 'Issueがありません。「Issueを作成」から最初のIssueを追加しましょう。'}
+                            {Object.keys(activeFilters(filters)).length > 0 ? '条件に一致するIssueがありません。' : 'Issueがありません。「Issueを作成」から最初のIssueを追加しましょう。'}
                         </EmptyState>
                     )}
                     {issues.items.map((issue) => (
@@ -98,6 +166,11 @@ export default function Show({ project, issues, q }: { project: Project; issues:
                         >
                             <span className="font-medium">{issue.title}</span>
                             <span className="ml-3 rounded bg-slate-100 px-2 py-0.5 text-xs">{issue.status}</span>
+                            {issue.labels.map((label) => (
+                                <span key={label.id} className="ml-2 rounded px-2 py-0.5 text-xs text-slate-900" style={{ backgroundColor: label.color }}>
+                                    {label.name}
+                                </span>
+                            ))}
                             <span className="ml-3 text-xs text-slate-600">担当: {issue.assignee?.name ?? '未割当'}</span>
                             <span className="ml-3 text-xs text-slate-500">更新 {issue.updated_at}</span>
                         </Link>
@@ -132,4 +205,14 @@ export default function Show({ project, issues, q }: { project: Project; issues:
             </section>
         </App>
     );
+}
+
+function activeFilters(filters: Filters): Record<string, string> {
+    const params: Record<string, string> = {};
+    if (filters.q) params.q = filters.q;
+    if (filters.status) params.status = filters.status;
+    if (filters.assignee) params.assignee = String(filters.assignee);
+    if (filters.label) params.label = String(filters.label);
+    if (filters.unassigned) params.unassigned = '1';
+    return params;
 }

@@ -1,13 +1,23 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Field, FormError, buttonClass, dangerButtonClass, inputClass, linkClass, subtleButtonClass } from '../../components/ui';
 import App from '../../layouts/App';
-import type { Comment, Issue, Project } from '../../types';
+import type { Comment, Issue, Label, Project, StatusChange } from '../../types';
 
-export default function Show({ project, issue, comments }: { project: Project; issue: Issue; comments: Comment[] }) {
+export default function Show({ project, issue, comments, status_changes, labels }: { project: Project; issue: Issue; comments: Comment[]; status_changes: StatusChange[]; labels: Label[] }) {
     const [confirming, setConfirming] = useState(false);
     const base = `/projects/${project.id}/issues/${issue.id}`;
+    const [selectedLabels, setSelectedLabels] = useState(issue.labels.map((label) => label.id));
+
+    useEffect(() => setSelectedLabels(issue.labels.map((label) => label.id)), [issue.labels]);
+
+    const toggleLabel = (id: number) => {
+        const next = selectedLabels.includes(id) ? selectedLabels.filter((selected) => selected !== id) : [...selectedLabels, id];
+
+        setSelectedLabels(next);
+        router.put(`${base}/labels`, { label_ids: next }, { preserveScroll: true });
+    };
 
     return (
         <App>
@@ -58,6 +68,31 @@ export default function Show({ project, issue, comments }: { project: Project; i
                         </div>
                     </div>
                 )}
+            </section>
+
+            <section className="space-y-2">
+                <h2 className="text-xl font-semibold">ラベル</h2>
+                <div data-testid="issue-labels" role="group" aria-label="ラベル" className="flex flex-wrap gap-4">
+                    {labels.map((label) => (
+                        <label key={label.id} className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={selectedLabels.includes(label.id)} onChange={() => toggleLabel(label.id)} />
+                            {label.name}
+                        </label>
+                    ))}
+                    {labels.length === 0 && <span className="text-sm text-slate-600">ラベルがありません。ラベル管理から作成できます。</span>}
+                </div>
+            </section>
+
+            <section className="space-y-2">
+                <h2 className="text-xl font-semibold">状態の履歴</h2>
+                <ul data-testid="status-history" className="space-y-1">
+                    {status_changes.map((change) => (
+                        <li key={change.id} data-testid="status-history-item" className="rounded border border-slate-200 bg-white p-2 text-sm">
+                            {change.from} → {change.to} ・ {change.changed_by} ・ {change.changed_at}
+                        </li>
+                    ))}
+                    {status_changes.length === 0 && <li className="text-sm text-slate-600">状態の変更履歴はありません。</li>}
+                </ul>
             </section>
 
             <section className="space-y-3">
