@@ -134,7 +134,7 @@ export default function Show({ project, issue, comments, labels, labelIds, histo
                         </li>
                     ))}
                 </ul>
-                <form onSubmit={submit} className="flex max-w-xl flex-col gap-3">
+                <form noValidate onSubmit={submit} className="flex max-w-xl flex-col gap-3">
                     <FormError errors={form.errors} />
                     <label>
                         コメント

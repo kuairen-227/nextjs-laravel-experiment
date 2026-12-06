@@ -45,7 +45,7 @@ export default function Index({ project, members, canManage }: Props) {
                 ))}
             </ul>
             {canManage ? (
-                <form onSubmit={submit} className="flex max-w-md flex-col gap-3">
+                <form noValidate onSubmit={submit} className="flex max-w-md flex-col gap-3">
                     <h2 className="text-lg font-bold">メンバーを追加</h2>
                     <FormError errors={form.errors} />
                     <label>
