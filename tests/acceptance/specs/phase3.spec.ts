@@ -11,20 +11,15 @@ async function saveIfFormIsOpen(page) {
 
 async function selectPaletteColor(page) {
   const color = page.getByTestId("label-color");
-  if (await color.evaluate((element) => element.tagName.toLowerCase()) === "select") {
-    const value = await color.locator("option").evaluateAll((options) => {
-      const option = options.find((item) => !item.disabled && /^#[0-9a-f]{6}$/i.test(item.value));
-      return option?.value ?? null;
-    });
-    expect(value).toMatch(/^#[0-9a-f]{6}$/i);
-    await color.selectOption(value ?? "");
-    return value;
-  }
-  await color.click();
-  const choice = page.getByRole("option").first();
-  await expect(choice).toBeVisible();
-  await choice.click();
-  return null;
+  await expect(color).toHaveJSProperty("tagName", "SELECT");
+  const value = await color.locator("option").evaluateAll((options) => {
+    const option = options.find((item) => !item.disabled && /^#[0-9a-f]{6}$/i.test(item.value));
+    return option?.value ?? null;
+  });
+  expect(value).toMatch(/^#[0-9a-f]{6}$/i);
+  await color.selectOption(value ?? "");
+  await expect(color).toHaveValue(value ?? "");
+  return value;
 }
 
 async function setLabelState(page, label, enabled) {
@@ -172,7 +167,7 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await page.goto("/");
   await expect(page.getByTestId("project-list")).toBeVisible();
   await openProject(page, "Issue Tracker開発");
-  await page.getByTestId("label-list").filter({ hasText: labelName }).getByTestId("label-delete").click();
+  await page.getByTestId("label-item").filter({ hasText: labelName }).getByTestId("label-delete").click();
   await expect(page.getByTestId("label-list")).not.toContainText(labelName);
   await openIssue(page, issueTitle);
   await expect(page.getByTestId("issue-detail")).not.toContainText(labelName);
