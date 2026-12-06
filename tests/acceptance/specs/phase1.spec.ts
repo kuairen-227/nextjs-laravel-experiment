@@ -96,9 +96,6 @@ test("P1-5 プロジェクト: 作成・編集・削除（取消と確定）・�
   await signIn(page, "alice@example.test");
   const projectUrl = await createProject(page, name);
   await createIssue(page, projectUrl, childTitle);
-  await openIssue(page, childTitle);
-  const issueUrl = page.url();
-
   await page.goto(projectUrl);
   await expect(page.getByTestId("project-detail")).toBeVisible();
   await page.getByTestId("project-edit").click();
@@ -111,6 +108,9 @@ test("P1-5 プロジェクト: 作成・編集・削除（取消と確定）・�
   await page.goto("/");
   await openProject(page, editedName);
   const updatedProjectUrl = page.url();
+  await openIssue(page, childTitle);
+  const updatedIssueUrl = page.url();
+  await page.goto(updatedProjectUrl);
 
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-cancel").click();
@@ -126,7 +126,7 @@ test("P1-5 プロジェクト: 作成・編集・削除（取消と確定）・�
   // 削除済みのProjectと、そのProjectに属していたIssueのどちらも開けない。
   await page.goto(updatedProjectUrl);
   await expect(page.getByTestId("not-found")).toBeVisible();
-  await page.goto(issueUrl);
+  await page.goto(updatedIssueUrl);
   await expect(page.getByTestId("not-found")).toBeVisible();
 });
 
