@@ -80,6 +80,11 @@ export async function choose(page: Page, testId: string, label: string) {
   await choice.click();
 }
 
+export async function expectIssueSaved(page: Page, title: string) {
+  const result = page.getByTestId("issue-detail").or(page.getByTestId("issue-list")).filter({ hasText: title });
+  await expect(result.first()).toBeVisible();
+}
+
 export async function expectFormError(page: Page) {
   await expect(page.getByTestId("form-error")).toBeVisible();
 }
