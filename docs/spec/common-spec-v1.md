@@ -1,6 +1,6 @@
 # Issue Tracker 比較実験 共通仕様書 v1.0
 
-- 状態: 改訂案 v1.0（比較対象を公式発表に合わせて修正）
+- 状態: 仕様案 v1.0
 - 作成日: 2026-12-06
 - 目的: Laravel公式のLaravel Go / Laravel Rustと、Next.js公式のnative Go routesを用いる比較実験において、利用者から見える振る舞いと評価基準を揃える。
 
