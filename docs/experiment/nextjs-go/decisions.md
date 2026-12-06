@@ -60,3 +60,12 @@
 
 ## 親からの回答
 （なし）
+
+## Phase 2 の判断
+- マイグレーション `002_phase2.sql`: `issues.assignee_id`（users参照）と `comments`（Issue削除でカスケード）。
+- 担当者はPATCHの `assigneeId` で設定（`null`/空で未割当）。JSONの「未指定」と「null」を区別するため `optString` 型を定義。担当者は常に「現在の参加者」を `project_members` で検証（非メンバーは422）。
+- メンバー削除は1トランザクションで「担当中Issueの `assignee_id` をNULLに戻し（`updated_at` も更新：担当者変更に当たるため）→ メンバーシップ削除」。Issue・コメントの作成者は `users` を参照したまま残し、表示時に `project_members` との結合で「元メンバー」を判定（作者IDは返すが氏名は出さない）。
+- メンバー一覧のメールアドレスはオーナーにのみ返す（一般メンバーには氏名と役割のみ）。担当者・絞り込みの選択肢はユーザー名のみ。
+- 検索は `ILIKE ... ESCAPE '\'`。語を空白で分割して各語をAND、`%` `_` `\` はエスケープして記号を通常文字として扱う。並びは `updated_at DESC, created_at DESC, id DESC`（決定的）。1ページ20件、`page` 範囲外は空配列。
+- コメントはIssue詳細GETの応答に同梱し（画面1回の取得）、投稿APIは最新のコメント一覧を返す。コメント投稿はIssueの `updated_at` を変更しない。
+- メンバー管理は別画面 `/projects/[id]/members`（オーナーのみ入口 `project-members-open`。一般メンバーには「メンバー一覧」リンクのみ表示し、管理操作は出さない）。

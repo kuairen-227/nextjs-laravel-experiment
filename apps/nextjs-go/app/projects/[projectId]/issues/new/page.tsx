@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "../../../../lib/api";
-import type { Issue, Project } from "../../../../lib/types";
+import type { Issue, Member, Project } from "../../../../lib/types";
 import { useResource } from "../../../../lib/useResource";
 import { IssueForm } from "../../../../components/IssueForm";
 import { Protected } from "../../../../components/Session";
@@ -20,7 +20,7 @@ export default function NewIssuePage() {
 function NewIssue() {
   const { projectId } = useParams<{ projectId: string }>();
   const router = useRouter();
-  const { data, notFound, loading } = useResource<{ project: Project }>(`/api/projects/${projectId}`);
+  const { data, notFound, loading } = useResource<{ project: Project; members: Member[] }>(`/api/projects/${projectId}/members`);
   if (notFound) return <NotFoundView />;
   if (loading || !data) return <Loading />;
   return (
@@ -30,7 +30,8 @@ function NewIssue() {
       </p>
       <h1>Issueを作成</h1>
       <IssueForm
-        initial={{ title: "", description: "", status: "Open" }}
+        initial={{ title: "", description: "", status: "Open", assigneeId: "" }}
+        members={data.members}
         onCancel={() => router.push(`/projects/${projectId}`)}
         onSubmit={async (v) => {
           const r = await api<{ issue: Issue }>(`/api/projects/${projectId}/issues`, { method: "POST", body: v });

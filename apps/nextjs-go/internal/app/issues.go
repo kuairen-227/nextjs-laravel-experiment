@@ -1,8 +1,11 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +26,7 @@ type Issue struct {
 	Description string    `json:"description"`
 	Status      string    `json:"status"`
 	Author      Person    `json:"author"`
+	Assignee    *Person   `json:"assignee"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
@@ -30,15 +34,21 @@ type Issue struct {
 const issueSelect = `
 	SELECT i.id, i.project_id, i.title, i.description, i.status,
 	       i.created_by, CASE WHEN am.user_id IS NULL THEN '` + formerMember + `' ELSE au.name END, am.user_id IS NULL,
+	       i.assignee_id, asg.name,
 	       i.created_at, i.updated_at
 	FROM issues i
 	JOIN users au ON au.id = i.created_by
-	LEFT JOIN project_members am ON am.project_id = i.project_id AND am.user_id = i.created_by`
+	LEFT JOIN project_members am ON am.project_id = i.project_id AND am.user_id = i.created_by
+	LEFT JOIN users asg ON asg.id = i.assignee_id`
 
 func scanIssue(row pgx.Row) (Issue, error) {
 	var i Issue
+	var aid, aname *string
 	err := row.Scan(&i.ID, &i.ProjectID, &i.Title, &i.Description, &i.Status,
-		&i.Author.ID, &i.Author.Name, &i.Author.Former, &i.CreatedAt, &i.UpdatedAt)
+		&i.Author.ID, &i.Author.Name, &i.Author.Former, &aid, &aname, &i.CreatedAt, &i.UpdatedAt)
+	if aid != nil && aname != nil {
+		i.Assignee = &Person{ID: *aid, Name: *aname}
+	}
 	return i, err
 }
 
@@ -57,13 +67,42 @@ func (c *Ctx) loadIssue(projectID string) (Issue, bool) {
 	return i, true
 }
 
+const pageSize = 20
+
+// escapeLike escapes LIKE metacharacters so that symbols are searched literally.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 func listIssues(c *Ctx) {
 	p, ok := c.memberProject()
 	if !ok {
 		return
 	}
-	rows, err := c.DB.Query(c.R.Context(), issueSelect+` WHERE i.project_id = $1
-		ORDER BY i.updated_at DESC, i.created_at DESC, i.id DESC`, p.ID)
+	qv := c.R.URL.Query()
+	where := []string{"i.project_id = $1"}
+	args := []any{p.ID}
+	arg := func(v any) string {
+		args = append(args, v)
+		return "$" + strconv.Itoa(len(args))
+	}
+	// キーワード: 空白区切りの全語を含む（タイトルまたは説明、大文字小文字無視、AND）
+	for _, term := range strings.Fields(qv.Get("q")) {
+		ph := arg("%" + likeEscaper.Replace(term) + "%")
+		where = append(where, "(i.title ILIKE "+ph+" ESCAPE '\\' OR i.description ILIKE "+ph+" ESCAPE '\\')")
+	}
+	cond := strings.Join(where, " AND ")
+
+	var total int
+	if err := c.DB.QueryRow(c.R.Context(), `SELECT count(*) FROM issues i WHERE `+cond, args...).Scan(&total); err != nil {
+		serverError(c.W, err)
+		return
+	}
+	page, _ := strconv.Atoi(qv.Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	rows, err := c.DB.Query(c.R.Context(), issueSelect+` WHERE `+cond+`
+		ORDER BY i.updated_at DESC, i.created_at DESC, i.id DESC
+		LIMIT `+strconv.Itoa(pageSize)+` OFFSET `+strconv.Itoa((page-1)*pageSize), args...)
 	if err != nil {
 		serverError(c.W, err)
 		return
@@ -82,13 +121,50 @@ func listIssues(c *Ctx) {
 		serverError(c.W, rows.Err())
 		return
 	}
-	writeJSON(c.W, http.StatusOK, map[string]any{"project": p, "issues": items})
+	totalPages := (total + pageSize - 1) / pageSize
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	writeJSON(c.W, http.StatusOK, map[string]any{
+		"project": p, "issues": items,
+		"page": page, "pageSize": pageSize, "total": total, "totalPages": totalPages,
+	})
+}
+
+// optString distinguishes an absent JSON field from an explicit null/empty value.
+type optString struct {
+	Set bool
+	Val *string
+}
+
+func (o *optString) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	if s != "" {
+		o.Val = &s
+	}
+	return nil
+}
+
+// isMember reports whether the user currently participates in the project.
+func (c *Ctx) isMember(projectID, userID string) (bool, error) {
+	var ok bool
+	err := c.DB.QueryRow(c.R.Context(),
+		`SELECT EXISTS (SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2)`, projectID, userID).Scan(&ok)
+	return ok, err
 }
 
 type issueReq struct {
-	Title       *string `json:"title"`
-	Description *string `json:"description"`
-	Status      *string `json:"status"`
+	Title       *string   `json:"title"`
+	Description *string   `json:"description"`
+	Status      *string   `json:"status"`
+	AssigneeID  optString `json:"assigneeId"`
 }
 
 func createIssue(c *Ctx) {
@@ -111,14 +187,22 @@ func createIssue(c *Ctx) {
 	if status != "Open" && status != "Closed" {
 		f["status"] = "状態が正しくありません"
 	}
+	if req.AssigneeID.Val != nil {
+		if ok, err := c.isMember(p.ID, *req.AssigneeID.Val); err != nil {
+			serverError(c.W, err)
+			return
+		} else if !ok {
+			f["assigneeId"] = "担当者はプロジェクトのメンバーから選択してください"
+		}
+	}
 	if len(f) > 0 {
 		fail(c.W, http.StatusUnprocessableEntity, "入力内容を確認してください", f)
 		return
 	}
 	id := NewID()
 	if _, err := c.DB.Exec(c.R.Context(),
-		`INSERT INTO issues (id, project_id, title, description, status, created_by) VALUES ($1,$2,$3,$4,$5,$6)`,
-		id, p.ID, title, desc, status, c.User.ID); err != nil {
+		`INSERT INTO issues (id, project_id, title, description, status, created_by, assignee_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+		id, p.ID, title, desc, status, c.User.ID, req.AssigneeID.Val); err != nil {
 		serverError(c.W, err)
 		return
 	}
@@ -139,7 +223,12 @@ func getIssue(c *Ctx) {
 	if !ok {
 		return
 	}
-	writeJSON(c.W, http.StatusOK, map[string]any{"project": p, "issue": i})
+	comments, err := c.loadComments(i.ID)
+	if err != nil {
+		serverError(c.W, err)
+		return
+	}
+	writeJSON(c.W, http.StatusOK, map[string]any{"project": p, "issue": i, "comments": comments})
 }
 
 func updateIssue(c *Ctx) {
@@ -156,6 +245,10 @@ func updateIssue(c *Ctx) {
 		return
 	}
 	title, desc, status := cur.Title, cur.Description, cur.Status
+	var assignee *string
+	if cur.Assignee != nil {
+		assignee = &cur.Assignee.ID
+	}
 	f := map[string]string{}
 	if req.Title != nil {
 		title = trimmed(*req.Title)
@@ -166,19 +259,31 @@ func updateIssue(c *Ctx) {
 	if req.Status != nil {
 		status = *req.Status
 	}
+	if req.AssigneeID.Set {
+		assignee = req.AssigneeID.Val
+	}
 	checkRange(f, "title", "タイトル", title, 1, 200)
 	checkRange(f, "description", "説明", desc, 0, 5000)
 	if status != "Open" && status != "Closed" {
 		f["status"] = "状態が正しくありません"
 	}
+	assigneeChanged := (assignee == nil) != (cur.Assignee == nil) || (assignee != nil && cur.Assignee != nil && *assignee != cur.Assignee.ID)
+	if assigneeChanged && assignee != nil {
+		if ok, err := c.isMember(p.ID, *assignee); err != nil {
+			serverError(c.W, err)
+			return
+		} else if !ok {
+			f["assigneeId"] = "担当者はプロジェクトのメンバーから選択してください"
+		}
+	}
 	if len(f) > 0 {
 		fail(c.W, http.StatusUnprocessableEntity, "入力内容を確認してください", f)
 		return
 	}
-	if title != cur.Title || desc != cur.Description || status != cur.Status {
+	if title != cur.Title || desc != cur.Description || status != cur.Status || assigneeChanged {
 		if _, err := c.DB.Exec(c.R.Context(),
-			`UPDATE issues SET title=$2, description=$3, status=$4, updated_at=now() WHERE id=$1`,
-			cur.ID, title, desc, status); err != nil {
+			`UPDATE issues SET title=$2, description=$3, status=$4, assignee_id=$5, updated_at=now() WHERE id=$1`,
+			cur.ID, title, desc, status, assignee); err != nil {
 			serverError(c.W, err)
 			return
 		}

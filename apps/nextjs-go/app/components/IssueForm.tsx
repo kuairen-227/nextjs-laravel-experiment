@@ -4,14 +4,16 @@ import { useState } from "react";
 import { ApiError } from "../lib/api";
 import { FormError } from "./ui";
 
-export type IssueFormValues = { title: string; description: string; status: "Open" | "Closed" };
+export type IssueFormValues = { title: string; description: string; status: "Open" | "Closed"; assigneeId: string };
 
 export function IssueForm({
   initial,
+  members,
   onSubmit,
   onCancel,
 }: {
   initial: IssueFormValues;
+  members: { userId: string; name: string }[];
   onSubmit: (v: IssueFormValues) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -44,6 +46,17 @@ export function IssueForm({
         <select id="issue-status" data-testid="issue-status" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value as "Open" | "Closed" })}>
           <option value="Open">Open</option>
           <option value="Closed">Closed</option>
+        </select>
+      </div>
+      <div>
+        <label htmlFor="issue-assignee">担当者</label>
+        <select id="issue-assignee" data-testid="issue-assignee" value={v.assigneeId} onChange={(e) => setV({ ...v, assigneeId: e.target.value })}>
+          <option value="">未割当</option>
+          {members.map((m) => (
+            <option key={m.userId} value={m.userId}>
+              {m.name}
+            </option>
+          ))}
         </select>
       </div>
       <div className="row">

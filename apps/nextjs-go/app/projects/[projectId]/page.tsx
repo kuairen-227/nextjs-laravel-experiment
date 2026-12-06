@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "../../lib/api";
 import { fmtJst, roleLabel } from "../../lib/format";
 import type { Issue, Project } from "../../lib/types";
@@ -10,7 +10,7 @@ import { useResource } from "../../lib/useResource";
 import { Protected } from "../../components/Session";
 import { FormError, Loading, NotFoundView } from "../../components/ui";
 
-type Data = { project: Project; issues: Issue[] };
+type Data = { project: Project; issues: Issue[]; page: number; totalPages: number; total: number };
 
 export default function ProjectPage() {
   return (
@@ -23,7 +23,16 @@ export default function ProjectPage() {
 function ProjectView() {
   const { projectId } = useParams<{ projectId: string }>();
   const router = useRouter();
-  const { data, notFound, loading, error, reload } = useResource<Data>(`/api/projects/${projectId}/issues`);
+  const sp = useSearchParams();
+  const q = sp.get("q") ?? "";
+  const page = Math.max(1, Number(sp.get("page") ?? "1") || 1);
+  const query = new URLSearchParams();
+  if (q) query.set("q", q);
+  if (page > 1) query.set("page", String(page));
+  const qs = query.toString();
+  const { data, notFound, loading, error, reload } = useResource<Data>(`/api/projects/${projectId}/issues${qs ? `?${qs}` : ""}`);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState(q);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState("");
@@ -35,6 +44,13 @@ function ProjectView() {
   if (loading && !data) return <Loading />;
   if (!data) return <FormError message={error} />;
   const { project, issues } = data;
+  const go = (nextQ: string, nextPage: number) => {
+    const u = new URLSearchParams();
+    if (nextQ) u.set("q", nextQ);
+    if (nextPage > 1) u.set("page", String(nextPage));
+    const t = u.toString();
+    router.push(`/projects/${project.id}${t ? `?${t}` : ""}`);
+  };
   const isOwner = project.role === "owner";
 
   async function save(e: React.FormEvent) {
@@ -73,6 +89,18 @@ function ProjectView() {
             プロジェクトを更新しました
           </p>
         )}
+        <div className="row" style={{ marginBottom: 8 }}>
+          {isOwner && (
+            <Link className="btn" data-testid="project-members-open" href={`/projects/${project.id}/members`}>
+              メンバー管理
+            </Link>
+          )}
+          {!isOwner && (
+            <Link className="btn" href={`/projects/${project.id}/members`}>
+              メンバー一覧
+            </Link>
+          )}
+        </div>
         {isOwner && !editing && !confirmDelete && (
           <div className="row">
             <button type="button" data-testid="project-edit" onClick={() => { setName(project.name); setDescription(project.description); setSaved(false); setEditing(true); }}>
@@ -118,11 +146,41 @@ function ProjectView() {
           Issueを作成
         </Link>
       </div>
+      <div className="row" style={{ marginBottom: 8 }}>
+        {!searchOpen && (
+          <button type="button" data-testid="issue-search-open" onClick={() => { setSearchText(q); setSearchOpen(true); }}>
+            検索
+          </button>
+        )}
+      </div>
+      {searchOpen && (
+        <form
+          className="card row"
+          role="search"
+          aria-label="Issue検索"
+          onSubmit={(e) => { e.preventDefault(); go(searchText.trim(), 1); }}
+        >
+          <label htmlFor="issue-search" className="muted" style={{ margin: 0 }}>
+            検索語
+          </label>
+          <input id="issue-search" data-testid="issue-search" type="text" style={{ width: 280 }} value={searchText} onChange={(e) => setSearchText(e.target.value)} />
+          <button type="submit" className="primary" data-testid="issue-search-submit">
+            検索する
+          </button>
+        </form>
+      )}
+      {q && <p className="muted">検索語「{q}」の結果: {data.total}件</p>}
       <div data-testid="issue-list">
         {issues.length === 0 ? (
           <div data-testid="empty-state" className="card">
-            <p>Issueはまだありません。</p>
-            <p>「Issueを作成」から最初のIssueを作成してください。</p>
+            {q ? (
+              <p>「{q}」に一致するIssueはありません。検索語を変更してください。</p>
+            ) : (
+              <>
+                <p>Issueはまだありません。</p>
+                <p>「Issueを作成」から最初のIssueを作成してください。</p>
+              </>
+            )}
           </div>
         ) : (
           <ul className="list">
@@ -131,13 +189,28 @@ function ProjectView() {
                 <Link className="item" href={`/projects/${project.id}/issues/${i.id}`}>
                   <strong>{i.title}</strong>
                   <span className={`badge ${i.status === "Open" ? "open" : "closed"}`}>{i.status}</span>
-                  <div className="muted">更新: {fmtJst(i.updatedAt)}</div>
+                  <div className="muted">
+                    担当者: {i.assignee ? i.assignee.name : "未割当"} ／ 更新: {fmtJst(i.updatedAt)}
+                  </div>
                 </Link>
               </li>
             ))}
           </ul>
         )}
       </div>
+      {data.total > 0 && (
+        <nav data-testid="issue-pagination" aria-label="ページ移動" className="row" style={{ justifyContent: "center" }}>
+          <button type="button" data-testid="issue-page-previous" disabled={data.page <= 1} onClick={() => go(q, data.page - 1)}>
+            前のページ
+          </button>
+          <span>
+            {data.page} / {data.totalPages} ページ（全{data.total}件）
+          </span>
+          <button type="button" data-testid="issue-page-next" disabled={data.page >= data.totalPages} onClick={() => go(q, data.page + 1)}>
+            次のページ
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
