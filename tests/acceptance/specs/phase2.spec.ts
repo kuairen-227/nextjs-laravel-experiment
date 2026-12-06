@@ -1,10 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { choose, openProject, openMembers, openIssue, expectIssueSaved, signIn, signOut } from "./support.js";
+import { choose, openProject, openMembers, openIssueSearch, openIssue, expectIssueSaved, signIn, signOut } from "./support.js";
 
 test("Phase 2: search, pagination, membership, assignment, comments, and isolation", async ({ page }) => {
   await signIn(page, "alice@example.test");
 
   await openProject(page, "Issue Tracker開発");
+  await openIssueSearch(page);
   await page.getByTestId("issue-search").fill("サンプルIssue");
   await page.getByTestId("issue-search-submit").click();
   await expect(page.getByTestId("issue-item")).toHaveCount(20);
@@ -34,6 +35,8 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
   await expect(page.getByTestId("issue-item")).toHaveCount(20);
   await expect(page.getByTestId("issue-item").first()).toContainText("サンプルIssue 025");
 
+  await page.goto("/");
+  await expect(page.getByTestId("project-list")).toBeVisible();
   await openProject(page, "チーム改善");
   const projectUrl = page.url();
   await page.getByTestId("member-email").fill("charlie@example.test");
@@ -187,6 +190,7 @@ test("Phase 2: non-members cannot be assigned; comment does not reorder issues",
   const orderAfter = await page.getByTestId("issue-item").evaluateAll((items) => items.map((item) => item.getAttribute("data-id")));
   expect(orderAfter).toEqual(orderBefore);
 
+  await openIssueSearch(page);
   await page.getByTestId("issue-search").fill(first);
   await page.getByTestId("issue-search-submit").click();
   await expect(page.getByTestId("issue-item")).toHaveCount(1);
