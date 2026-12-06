@@ -134,7 +134,7 @@ test("P3-2 状態履歴: 変更ごとに新しい順で記録され、同じ状�
   // 各履歴は「変更前 → 変更後」の順で状態を表示する。
   await expect(history.first()).toHaveText(/Open[\s\S]*Closed/);
   await expect(history.first()).toContainText("Alice");
-  await expect(page.getByTestId("status-history")).toContainText(/\d{4}-\d{2}-\d{2}/);
+  await expect(page.getByTestId("status-history")).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
 
   await changeStatus(page, "Open");
   await expect(history).toHaveCount(2);
@@ -212,47 +212,69 @@ test("P3-3 通知: 担当者へコメントごとに1件。自己コメント・
   await expect(items).toHaveCount(0);
 });
 
-test("P3-4 複合検索: 状態・担当者・ラベルをAND結合でき、担当者なしでも絞り込める", async ({ page }) => {
-  const labelName = `e2e-filter-${Date.now()}`;
-  await signIn(page, "alice@example.test");
-  await openProject(page, "Issue Tracker開発");
-  const projectUrl = page.url();
+test("P3-4 複合検索: キーワード・状態・担当者・ラベルをAND結合し、担当者なしで絞り込める", async ({ page }) => {
+  const suffix = Date.now();
+  const token = `filter-token-${suffix}`;
+  const labelName = `e2e-filter-${suffix}`;
+  const titles = {
+    match: `${token} match`,
+    wrongAssignee: `${token} wrong-assignee`,
+    wrongStatus: `${token} wrong-status`,
+    wrongLabel: `${token} wrong-label`,
+    wrongKeyword: `other-keyword-${suffix}`,
+    unassigned: `${token} unassigned`,
+  };
 
-  // 絞り込み対象を作るため、テスト内でラベルを作ってシードのIssueへ付与する（最後に削除する）。
+  await signIn(page, "alice@example.test");
+  const projectUrl = await createProject(page, `E2E複合検索-${suffix}`);
+  await openMembers(page);
+  await addMember(page, "bob@example.test");
+  await expect(page.getByTestId("member-item").filter({ hasText: "Bob" })).toBeVisible();
+  await addMember(page, "charlie@example.test");
+  await expect(page.getByTestId("member-item").filter({ hasText: "Charlie" })).toBeVisible();
+
   await openLabelManagement(page);
   await createLabel(page, labelName);
+
   await page.goto(projectUrl);
-  await openIssueViaSearch(page, SEED_ISSUE);
-  await page.getByTestId("issue-edit").click();
-  await setLabelState(page, labelName, true);
-  await saveIfFormIsOpen(page);
-  await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+  await createIssue(page, projectUrl, titles.match, { assignee: "Bob", status: "Open" });
+  await createIssue(page, projectUrl, titles.wrongAssignee, { assignee: "Charlie", status: "Open" });
+  await createIssue(page, projectUrl, titles.wrongStatus, { assignee: "Bob", status: "Closed" });
+  await createIssue(page, projectUrl, titles.wrongLabel, { assignee: "Bob", status: "Open" });
+  await createIssue(page, projectUrl, titles.wrongKeyword, { assignee: "Bob", status: "Open" });
+  await createIssue(page, projectUrl, titles.unassigned, { status: "Open" });
+
+  // 4件に同じラベルを付け、各検索条件を1つだけ満たさない対照Issueを作る。
+  for (const title of [titles.match, titles.wrongAssignee, titles.wrongStatus, titles.wrongKeyword]) {
+    await page.goto(projectUrl);
+    await openIssue(page, title);
+    await page.getByTestId("issue-edit").click();
+    await setLabelState(page, labelName, true);
+    await saveIfFormIsOpen(page);
+    await expect(page.getByTestId("issue-detail")).toContainText(labelName);
+  }
 
   const items = page.getByTestId("issue-item");
   await page.goto(projectUrl);
   await openIssueFilters(page);
+  await page.getByTestId("filter-keyword").fill(token);
   await choose(page, "filter-status", "Open");
   await choose(page, "filter-assignee", "Bob");
   await choose(page, "filter-label", labelName);
   await page.getByTestId("filter-apply").click();
   await expect(items).toHaveCount(1);
-  await expect(items.first()).toContainText(SEED_ISSUE);
+  await expect(items.first()).toContainText(titles.match);
 
-  // 条件の一部だけを変えると結果が変わる（Closedにすると該当なし）。
-  await openIssueFilters(page);
-  await choose(page, "filter-status", "Closed");
-  await page.getByTestId("filter-apply").click();
-  await expect(items).toHaveCount(0);
-
+  // 担当者なし検索では、このProject唯一の未割当Issueだけが表示される。
   await openIssueFilters(page);
   await page.getByTestId("filter-clear").click();
   await openIssueFilters(page);
   await choose(page, "filter-unassigned", "担当者なし");
   await page.getByTestId("filter-apply").click();
-  await expect(items.filter({ hasText: "サンプルIssue 005" })).toBeVisible();
-  await expect(items.filter({ hasText: SEED_ISSUE })).toHaveCount(0);
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText(titles.unassigned);
 
-  // 後片付け: 作ったラベルを削除する。
+  // 作成したラベルを削除し、テストデータを後片付けする。
   await page.goto(projectUrl);
   await openLabelManagement(page);
   await page.getByTestId("label-item").filter({ hasText: labelName }).getByTestId("label-delete").click();

@@ -16,7 +16,12 @@ for (let currentPhase = 1; currentPhase <= phase; currentPhase += 1) {
   if (reset.error) throw reset.error;
   if (reset.status !== 0) process.exit(reset.status ?? 1);
 
-  const suite = spawnSync("npx", ["playwright", "test", `specs/phase${currentPhase}.spec.ts`], {
+  // そのPhaseのfixture上で、前Phaseまでの受け入れ条件も再実行する。
+  const specs = Array.from(
+    { length: currentPhase },
+    (_, index) => `specs/phase${index + 1}.spec.ts`,
+  );
+  const suite = spawnSync("npx", ["playwright", "test", ...specs], {
     cwd: process.cwd(),
     stdio: "inherit",
     env: process.env,

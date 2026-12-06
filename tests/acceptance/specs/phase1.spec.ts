@@ -80,44 +80,54 @@ test("P1-4 参加プロジェクト一覧: seedユーザーは自分のプロジ
   await expect(page.getByTestId("project-list")).toContainText("Issue Tracker開発");
   await expect(page.getByTestId("project-list")).not.toContainText("別プロジェクト");
   await openProject(page, "Issue Tracker開発");
-  await expect(page.getByTestId("issue-item").filter({ hasText: "認証画面を作る" })).toBeVisible();
-  await expect(page.getByTestId("issue-item").filter({ hasText: "READMEを更新する" })).toBeVisible();
+  await expect(page.getByTestId("issue-item").first()).toBeVisible();
 
   await signOut(page);
   await signIn(page, "dave@example.test");
   await expect(page.getByTestId("project-list")).toContainText("別プロジェクト");
   await expect(page.getByTestId("project-list")).not.toContainText("Issue Tracker開発");
+  await openProject(page, "別プロジェクト");
+  await expect(page.getByTestId("issue-item").first()).toBeVisible();
 });
 
-test("P1-5 プロジェクト: 作成・編集・削除（取消と確定）・削除後は見つからない", async ({ page }) => {
+test("P1-5 プロジェクト: 作成・編集・削除（取消と確定）・関連Issueの削除", async ({ page }) => {
   const name = `E2Eプロジェクト-${Date.now()}`;
+  const editedName = `${name}-edited`;
+  const childTitle = `プロジェクト削除時の子Issue-${Date.now()}`;
   await signIn(page, "alice@example.test");
   const projectUrl = await createProject(page, name);
-  await expect(page.getByTestId("empty-state")).toBeVisible();
-
-  await page.getByTestId("project-edit").click();
-  await page.getByTestId("project-name").fill(`${name}-edited`);
-  await page.getByTestId("project-save").click();
-  const updated = page.getByTestId("project-list").or(page.getByTestId("project-detail")).filter({ hasText: `${name}-edited` });
-  await expect(updated.first()).toBeVisible();
+  await createIssue(page, projectUrl, childTitle);
   await page.goto(projectUrl);
-  await expect(page.getByTestId("project-detail")).toContainText(`${name}-edited`);
+  await expect(page.getByTestId("project-detail")).toBeVisible();
+  await page.getByTestId("project-edit").click();
+  await page.getByTestId("project-name").fill(editedName);
+  await page.getByTestId("project-save").click();
+  const updated = page.getByTestId("project-list").or(page.getByTestId("project-detail")).filter({ hasText: editedName });
+  await expect(updated.first()).toBeVisible();
+
+  // 名前変更後は、変更前に取得したURLを使わず一覧から開き直す。
+  await page.goto("/");
+  await openProject(page, editedName);
+  const updatedProjectUrl = page.url();
+  await openIssue(page, childTitle);
+  const updatedIssueUrl = page.url();
+  await page.goto(updatedProjectUrl);
 
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-cancel").click();
   await expect(page.getByTestId("project-detail")).toBeVisible();
   await page.goto("/");
-  await expect(page.getByTestId("project-list")).toContainText(`${name}-edited`);
+  await openProject(page, editedName);
 
-  await page.goto(projectUrl);
-  await expect(page.getByTestId("project-detail")).toBeVisible();
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-confirm").click();
   await expect(page.getByTestId("project-list")).toBeVisible();
-  await expect(page.getByTestId("project-item").filter({ hasText: name })).toHaveCount(0);
+  await expect(page.getByTestId("project-item").filter({ hasText: editedName })).toHaveCount(0);
 
-  // 削除済みのプロジェクトは、存在しない対象として扱われる。
-  await page.goto(projectUrl);
+  // 削除済みのProjectと、そのProjectに属していたIssueのどちらも開けない。
+  await page.goto(updatedProjectUrl);
+  await expect(page.getByTestId("not-found")).toBeVisible();
+  await page.goto(updatedIssueUrl);
   await expect(page.getByTestId("not-found")).toBeVisible();
 });
 

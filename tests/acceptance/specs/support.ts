@@ -164,12 +164,13 @@ export async function createIssue(
   page: Page,
   projectUrl: string,
   title: string,
-  options: { description?: string; assignee?: string } = {},
+  options: { description?: string; assignee?: string; status?: "Open" | "Closed" } = {},
 ) {
   await page.getByTestId("issue-create").click();
   await page.getByTestId("issue-title").fill(title);
   await page.getByTestId("issue-description").fill(options.description ?? "acceptance");
   if (options.assignee) await choose(page, "issue-assignee", options.assignee);
+  if (options.status) await choose(page, "issue-status", options.status);
   await page.getByTestId("issue-save").click();
   await expectIssueSaved(page, title);
   await page.goto(projectUrl);
