@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { choose, openProject, openIssue, signIn, signOut } from "./support.js";
+import { choose, openProject, openIssueFilters, openLabelManagement, openIssue, signIn, signOut } from "./support.js";
 
 async function saveIfFormIsOpen(page) {
   const save = page.getByTestId("issue-save");
@@ -48,6 +48,7 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   const labelName = `e2e-label-${Date.now()}`;
   await signIn(page, "alice@example.test");
   await openProject(page, "Issue Tracker開発");
+  await openLabelManagement(page);
 
   await page.getByTestId("label-name").fill(labelName);
   await selectPaletteColor(page);
@@ -60,6 +61,9 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await expect(page.getByTestId("form-error")).toBeVisible();
   await expect(page.getByTestId("label-list").getByText(labelName, { exact: true })).toHaveCount(1);
 
+  await page.goto("/");
+  await expect(page.getByTestId("project-list")).toBeVisible();
+  await openProject(page, "Issue Tracker開発");
   const issueTitle = "認証フローのログイン画面を作る";
   await openIssue(page, issueTitle);
   await page.getByTestId("issue-edit").click();
@@ -152,6 +156,7 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await expect(page.getByTestId("notification-item")).toHaveCount(0);
 
   await openProject(page, "Issue Tracker開発");
+  await openIssueFilters(page);
   await choose(page, "filter-status", "Open");
   await choose(page, "filter-assignee", "Bob");
   await choose(page, "filter-label", labelName);
@@ -170,8 +175,12 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await page.goto("/");
   await expect(page.getByTestId("project-list")).toBeVisible();
   await openProject(page, "Issue Tracker開発");
+  await openLabelManagement(page);
   await page.getByTestId("label-item").filter({ hasText: labelName }).getByTestId("label-delete").click();
   await expect(page.getByTestId("label-list")).not.toContainText(labelName);
+  await page.goto("/");
+  await expect(page.getByTestId("project-list")).toBeVisible();
+  await openProject(page, "Issue Tracker開発");
   await openIssue(page, issueTitle);
   await expect(page.getByTestId("issue-detail")).not.toContainText(labelName);
 });
