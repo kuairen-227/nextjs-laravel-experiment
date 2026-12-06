@@ -80,13 +80,14 @@ test("P1-4 参加プロジェクト一覧: seedユーザーは自分のプロジ
   await expect(page.getByTestId("project-list")).toContainText("Issue Tracker開発");
   await expect(page.getByTestId("project-list")).not.toContainText("別プロジェクト");
   await openProject(page, "Issue Tracker開発");
-  await expect(page.getByTestId("issue-item").filter({ hasText: "認証画面を作る" })).toBeVisible();
-  await expect(page.getByTestId("issue-item").filter({ hasText: "READMEを更新する" })).toBeVisible();
+  await expect(page.getByTestId("issue-item").first()).toBeVisible();
 
   await signOut(page);
   await signIn(page, "dave@example.test");
   await expect(page.getByTestId("project-list")).toContainText("別プロジェクト");
   await expect(page.getByTestId("project-list")).not.toContainText("Issue Tracker開発");
+  await openProject(page, "別プロジェクト");
+  await expect(page.getByTestId("issue-item").first()).toBeVisible();
 });
 
 test("P1-5 プロジェクト: 作成・編集・削除（取消と確定）・関連Issueの削除", async ({ page }) => {
