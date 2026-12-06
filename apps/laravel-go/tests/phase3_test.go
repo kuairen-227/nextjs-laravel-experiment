@@ -53,12 +53,12 @@ func (s *Phase3Suite) count(q string, args ...any) int {
 func (s *Phase3Suite) TestLabelRules() {
 	alice, dave := s.user("Alice"), s.user("Dave")
 	p, p2 := s.project(alice), s.project(dave)
-	s.False(services.CreateLabel(p.ID, "  Bug ", "red").Any())
-	s.Contains(services.CreateLabel(p.ID, "bug", ""), "name", "case-insensitive duplicate within a project")
-	s.False(services.CreateLabel(p2.ID, "bug", "").Any(), "same name is fine in another project")
+	s.False(services.CreateLabel(p.ID, "  Bug ", "#d73a4a").Any())
+	s.Contains(services.CreateLabel(p.ID, "bug", "#e99695"), "name", "case-insensitive duplicate within a project")
+	s.False(services.CreateLabel(p2.ID, "bug", "#e99695").Any(), "same name is fine in another project")
 	s.Contains(services.CreateLabel(p.ID, "   ", ""), "name")
 	s.Contains(services.CreateLabel(p.ID, strings.Repeat("あ", 51), ""), "name")
-	s.False(services.CreateLabel(p.ID, strings.Repeat("あ", 50), "blue").Any())
+	s.False(services.CreateLabel(p.ID, strings.Repeat("あ", 50), "#1d76db").Any())
 	s.Contains(services.CreateLabel(p.ID, "x", "#ff0000"), "color", "colour must come from the fixed palette")
 	ls, _ := services.ListLabels(p.ID)
 	s.Len(ls, 2)
@@ -183,7 +183,7 @@ func (s *Phase3Suite) TestNotificationRules() {
 func (s *Phase3Suite) TestCompositeFilters() {
 	alice, bob := s.user("Alice"), s.user("Bob")
 	p := s.project(alice, bob)
-	s.Require().False(services.CreateLabel(p.ID, "bug", "").Any())
+	s.Require().False(services.CreateLabel(p.ID, "bug", "#e99695").Any())
 	s.Require().False(services.CreateLabel(p.ID, "ui", "").Any())
 	ls, _ := services.ListLabels(p.ID)
 	bug, ui := ls[0].ID, ls[1].ID

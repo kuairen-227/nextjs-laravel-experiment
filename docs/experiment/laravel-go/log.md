@@ -44,6 +44,6 @@
 - 自己確認: `make test PHASE=3` 合格（2回連続）。Goサーバー側テスト 22（Phase1: 8 / Phase2: 8 / Phase3: 6）、Playwright E2E 23（Phase1: 9 / Phase2: 8 / Phase3: 6）。
 
 ## 確認が取れていない点（記録）
-- 「共通固定パレット」の具体値が仕様に無いため、独自に8色を定義（キーは英小文字、`label-color` は `<select>` でキーを値に持つ）。他構成と揃える場合は要調整。
+- ラベル色: 親から確定パレット（16進8色）の通知を受け（Phase 3 完了後に到達）、反映済み。`make test PHASE=3` 再合格（Go 22 / E2E 23）。
 - UI契約の曖昧さ: `project-create`/`issue-create` を「作成フォームを開く導線」、`*-save` を送信ボタンと解釈。`notification-read` は未読通知の「既読にする」ボタン（既読後は非表示）、通知項目のリンクを開くと既読化。
 - トークン消費量: 取得不可。

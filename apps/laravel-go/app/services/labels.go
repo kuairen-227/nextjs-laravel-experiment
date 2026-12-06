@@ -8,16 +8,16 @@ import (
 	"goravel/app/support"
 )
 
-// LabelPalette is the fixed colour palette shared by all configurations (key → CSS colour).
+// LabelPalette is the fixed colour palette shared by all configurations (confirmed by the parent session): value = hex code.
 var LabelPalette = []struct{ Key, Name, Hex string }{
-	{"gray", "グレー", "#6b7280"},
-	{"red", "赤", "#dc2626"},
-	{"orange", "オレンジ", "#ea580c"},
-	{"yellow", "黄", "#ca8a04"},
-	{"green", "緑", "#16a34a"},
-	{"teal", "ティール", "#0d9488"},
-	{"blue", "青", "#2563eb"},
-	{"purple", "紫", "#9333ea"},
+	{"#d73a4a", "赤", "#d73a4a"},
+	{"#e99695", "桃", "#e99695"},
+	{"#fbca04", "黄", "#fbca04"},
+	{"#0e8a16", "緑", "#0e8a16"},
+	{"#1d76db", "青", "#1d76db"},
+	{"#5319e7", "紫", "#5319e7"},
+	{"#6a737d", "灰", "#6a737d"},
+	{"#c5def5", "水色", "#c5def5"},
 }
 
 func validColor(c string) bool {

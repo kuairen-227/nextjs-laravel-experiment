@@ -10,7 +10,7 @@ const waitCount = (page, id, n) => page.waitForFunction(([id, n]) => document.qu
 async function addLabel(page, projectId, name, color) {
   await page.goto(`/projects/${projectId}/labels`)
   await page.getByTestId('label-name').fill(name)
-  if (color) await page.getByTestId('label-color').selectOption(color)
+  if (color) await page.getByTestId('label-color').selectOption({ label: color })
   await page.getByTestId('label-create').click()
 }
 
@@ -23,7 +23,7 @@ run('Phase 3 acceptance', () => {
   it('creates labels (unique per project ignoring case), attaches/detaches them, and deleting a label clears attachments', async () => {
     const { context, page } = await fresh()
     await h.loginAs(page, 'alice')
-    await addLabel(page, 'project-main', '  Bug ', 'red')
+    await addLabel(page, 'project-main', '  Bug ', '赤')
     await page.locator('[data-testid=label-item]').first().waitFor()
     assert.equal(await count(page, 'label-item'), 1)
     // duplicate (different case) and blank names are rejected
@@ -64,7 +64,7 @@ run('Phase 3 acceptance', () => {
   it('labels of another project cannot be attached', async () => {
     const d = await fresh()
     await h.loginAs(d.page, 'dave')
-    await addLabel(d.page, 'project-other', 'Foreign', 'blue')
+    await addLabel(d.page, 'project-other', 'Foreign', '青')
     const foreignId = await d.page.getByTestId('label-item').first().getAttribute('data-id')
     const a = await fresh()
     await h.loginAs(a.page, 'alice')
@@ -179,7 +179,7 @@ run('Phase 3 acceptance', () => {
     h.resetDb(3)
     const { context, page } = await fresh()
     await h.loginAs(page, 'alice')
-    await addLabel(page, 'project-main', 'urgent', 'red')
+    await addLabel(page, 'project-main', 'urgent', '赤')
     await page.locator('[data-testid=label-item]').first().waitFor()
     for (const id of ['issue-001', 'issue-004', 'issue-005']) {
       await page.goto(`/projects/project-main/issues/${id}`)

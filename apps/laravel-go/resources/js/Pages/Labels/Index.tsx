@@ -13,7 +13,7 @@ export function LabelChip({ label }: { label: { name: string; hex: string } }) {
 
 export default function Index({ project, labels, palette }: { project: Project; labels: Label[]; palette: Swatch[] }) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props
-  const form = useForm({ name: '', color: '' })
+  const form = useForm({ name: '', color: palette[0]?.hex ?? '' })
   return (
     <div>
       <Head title="ラベル管理" />
@@ -35,13 +35,12 @@ export default function Index({ project, labels, palette }: { project: Project; 
           </li>
         ))}
       </ul>
-      <form noValidate className="card" onSubmit={(e) => { e.preventDefault(); form.post(`/projects/${project.id}/labels`, { onSuccess: () => form.reset() }) }}>
+      <form noValidate className="card" onSubmit={(e) => { e.preventDefault(); form.post(`/projects/${project.id}/labels`, { onSuccess: () => form.setData('name', '') }) }}>
         <label htmlFor="label-name">ラベル名（50文字以内）</label>
         <input id="label-name" type="text" data-testid="label-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
         <label htmlFor="label-color">色</label>
         <select id="label-color" data-testid="label-color" value={form.data.color} onChange={(e) => form.setData('color', e.target.value)}>
-          <option value="">色なし</option>
-          {palette.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+          {palette.map((c) => <option key={c.key} value={c.hex}>{c.name}</option>)}
         </select>
         <div className="row"><button type="submit" data-testid="label-create" disabled={form.processing}>ラベルを作成</button></div>
       </form>
