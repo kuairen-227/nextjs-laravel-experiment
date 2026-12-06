@@ -8,6 +8,6 @@
     "test:phase3": "node run-phase.mjs 3"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2"
+    "@playwright/test": "1.63.0"
   }
 }
