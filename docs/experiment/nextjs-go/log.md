@@ -22,3 +22,22 @@
 
 ### 自己確認
 - `make test PHASE=1`: サーバー側 Go テスト 20件 PASS / 画面 Playwright 13件 PASS（0 fail）。
+
+## Phase 2
+- 開始: 2026-12-06 07:56:12
+- 完了: 2026-12-06 08:02:22（`make test PHASE=2` 合格直後の実測）
+
+### 実装メモ
+- メンバー管理API/画面、担当者、コメント、キーワード検索（ILIKE・AND・メタ文字エスケープ）、20件ページネーション（`updated_at DESC, id DESC`）を追加。マイグレーション `002_phase2.sql`。
+- `/api/projects/{pid}/issues` の応答を配列からページ付きオブジェクト（items/total/page/totalPages/q）に変更し、Phase 1 のGoテストを更新。
+
+### つまずき・手戻り
+1. 一覧再取得中にデータが空になり、画面テストが中間状態を読んで2件失敗 → `useApi` に `keepPrevious` を追加（一覧のみ）、テストを「期待状態になるまで待つ」形に修正（手戻り1回）。
+2. メンバー削除に確認ダイアログを入れかけたが、仕様上確認が必要なのはプロジェクト/Issue削除のみのため、`member-remove` は即時実行に変更（実装中の自己修正、テスト前）。
+
+### 親・人への質問
+- 0回。
+
+### 自己確認
+- `make test PHASE=2`: Goサーバーテスト 37件 PASS（Phase 1: 20 + Phase 2: 17）/ Playwright 24件 PASS（Phase 1: 13 + Phase 2: 11）、0 fail。
+- 画面テストは Phase 2 を連続2回実行し安定して合格。

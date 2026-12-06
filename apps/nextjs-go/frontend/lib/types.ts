@@ -19,6 +19,20 @@ export type Issue = {
   description: string;
   status: "Open" | "Closed";
   createdBy: Person;
+  assignee: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
 };
+
+export type IssuePage = {
+  items: Issue[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  q: string;
+};
+
+export type Member = { id: string; name: string; email: string; role: "Owner" | "Member"; joinedAt: string };
+
+export type Comment = { id: string; body: string; author: Person; createdAt: string };

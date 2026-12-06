@@ -1,12 +1,18 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
+
+const pageSize = 20
 
 type personJSON struct {
 	ID     string `json:"id"`
@@ -14,32 +20,44 @@ type personJSON struct {
 	Former bool   `json:"former"` // 現在プロジェクト参加者でない（元メンバー）
 }
 
-type issueJSON struct {
-	ID          string     `json:"id"`
-	ProjectID   string     `json:"projectId"`
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	Status      string     `json:"status"`
-	CreatedBy   personJSON `json:"createdBy"`
-	CreatedAt   string     `json:"createdAt"`
-	UpdatedAt   string     `json:"updatedAt"`
+type assigneeJSON struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
-// issueSelect は Issue を取得する共通SELECT句。 $1 = project_id。
+type issueJSON struct {
+	ID          string        `json:"id"`
+	ProjectID   string        `json:"projectId"`
+	Title       string        `json:"title"`
+	Description string        `json:"description"`
+	Status      string        `json:"status"`
+	CreatedBy   personJSON    `json:"createdBy"`
+	Assignee    *assigneeJSON `json:"assignee"`
+	CreatedAt   string        `json:"createdAt"`
+	UpdatedAt   string        `json:"updatedAt"`
+}
+
+// issueSelect は Issue を取得する共通SELECT句。
 const issueSelect = `
 	SELECT i.id, i.project_id, i.title, i.description, i.status,
 	       i.created_by, cu.name, (cm.user_id IS NULL),
+	       i.assignee_id, au.name,
 	       i.created_at, i.updated_at
 	FROM issues i
 	JOIN users cu ON cu.id = i.created_by
 	LEFT JOIN project_memberships cm ON cm.project_id = i.project_id AND cm.user_id = i.created_by
+	LEFT JOIN users au ON au.id = i.assignee_id
 `
 
 func scanIssue(row pgx.Row) (issueJSON, error) {
 	var it issueJSON
 	var c, u time.Time
+	var aid, aname *string
 	err := row.Scan(&it.ID, &it.ProjectID, &it.Title, &it.Description, &it.Status,
-		&it.CreatedBy.ID, &it.CreatedBy.Name, &it.CreatedBy.Former, &c, &u)
+		&it.CreatedBy.ID, &it.CreatedBy.Name, &it.CreatedBy.Former, &aid, &aname, &c, &u)
+	if aid != nil && aname != nil {
+		it.Assignee = &assigneeJSON{ID: *aid, Name: *aname}
+	}
 	it.CreatedAt, it.UpdatedAt = ts(c), ts(u)
 	return it, err
 }
@@ -48,42 +66,98 @@ func (s *Server) loadIssue(r *http.Request, pid, iid string) (issueJSON, error) 
 	return scanIssue(s.db.QueryRow(r.Context(), issueSelect+` WHERE i.project_id=$1 AND i.id=$2`, pid, iid))
 }
 
+type issuePage struct {
+	Items      []issueJSON `json:"items"`
+	Total      int         `json:"total"`
+	Page       int         `json:"page"`
+	PageSize   int         `json:"pageSize"`
+	TotalPages int         `json:"totalPages"`
+	Query      string      `json:"q"`
+}
+
+// likeEscape は LIKE のメタ文字（% _ \）を通常の文字として扱うためにエスケープする。
+func likeEscape(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
+}
+
 func (s *Server) handleListIssues(w http.ResponseWriter, r *http.Request) {
 	pid, _, ok := s.requireMember(w, r)
 	if !ok {
 		return
 	}
-	rows, err := s.db.Query(r.Context(), issueSelect+` WHERE i.project_id=$1 ORDER BY i.updated_at DESC, i.id DESC`, pid)
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	if page < 1 {
+		page = 1
+	}
+
+	// 条件は常に当該プロジェクトに限定する。検索語は空白区切りのAND、タイトル・説明の部分一致（大小無視）。
+	where := []string{"i.project_id = $1"}
+	args := []any{pid}
+	kw := strings.TrimSpace(q.Get("q"))
+	for _, term := range strings.Fields(kw) {
+		args = append(args, "%"+likeEscape(term)+"%")
+		n := len(args)
+		where = append(where, fmt.Sprintf("(i.title ILIKE $%d OR i.description ILIKE $%d)", n, n))
+	}
+	whereSQL := strings.Join(where, " AND ")
+
+	var total int
+	if err := s.db.QueryRow(r.Context(), `SELECT count(*) FROM issues i WHERE `+whereSQL, args...).Scan(&total); err != nil {
+		serverError(w, err)
+		return
+	}
+	totalPages := (total + pageSize - 1) / pageSize
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	if page > totalPages {
+		page = totalPages
+	}
+
+	// 更新日時の降順。同一日時は id の降順で固定し、ページ間の重複・欠落を防ぐ。
+	listArgs := append(append([]any{}, args...), pageSize, (page-1)*pageSize)
+	sql := issueSelect + ` WHERE ` + whereSQL +
+		fmt.Sprintf(` ORDER BY i.updated_at DESC, i.id DESC LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
+	rows, err := s.db.Query(r.Context(), sql, listArgs...)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	defer rows.Close()
-	out := []issueJSON{}
+	items := []issueJSON{}
 	for rows.Next() {
 		it, err := scanIssue(rows)
 		if err != nil {
 			serverError(w, err)
 			return
 		}
-		out = append(out, it)
+		items = append(items, it)
 	}
 	if rows.Err() != nil {
 		serverError(w, rows.Err())
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	writeJSON(w, http.StatusOK, issuePage{Items: items, Total: total, Page: page, PageSize: pageSize, TotalPages: totalPages, Query: kw})
 }
 
 type issueReq struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Status      string `json:"status"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	Status      string  `json:"status"`
+	AssigneeID  *string `json:"assigneeId"`
 }
 
-func validateIssue(in issueReq, statusRequired bool) (issueReq, FieldErrors) {
+// issueInput は検証済みの入力。
+type issueInput struct {
+	Title, Description, Status string
+	AssigneeID                 *string
+}
+
+func (s *Server) validateIssue(ctx context.Context, pid string, in issueReq, statusRequired bool) (issueInput, FieldErrors, error) {
 	fe := FieldErrors{}
-	out := issueReq{}
+	out := issueInput{}
 	out.Title = checkRequired(fe, "title", "タイトル", in.Title, 1, 200)
 	out.Description = checkOptional(fe, "description", "説明", in.Description, 5000)
 	switch in.Status {
@@ -98,7 +172,20 @@ func validateIssue(in issueReq, statusRequired bool) (issueReq, FieldErrors) {
 	default:
 		fe["status"] = "状態が正しくありません。"
 	}
-	return out, fe
+	// 担当者は当該プロジェクトの現参加者に限る。
+	if in.AssigneeID != nil && strings.TrimSpace(*in.AssigneeID) != "" {
+		aid := strings.TrimSpace(*in.AssigneeID)
+		_, isMember, err := s.memberRole(ctx, pid, aid)
+		if err != nil {
+			return out, fe, err
+		}
+		if !isMember {
+			fe["assigneeId"] = "担当者にはプロジェクトのメンバーを選択してください。"
+		} else {
+			out.AssigneeID = &aid
+		}
+	}
+	return out, fe, nil
 }
 
 func (s *Server) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
@@ -110,14 +197,18 @@ func (s *Server) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	v, fe := validateIssue(in, false)
+	v, fe, err := s.validateIssue(r.Context(), pid, in, false)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	if len(fe) > 0 {
 		writeValidation(w, fe)
 		return
 	}
 	id := newID("iss")
-	if _, err := s.db.Exec(r.Context(), `INSERT INTO issues (id, project_id, title, description, status, created_by) VALUES ($1,$2,$3,$4,$5,$6)`,
-		id, pid, v.Title, v.Description, v.Status, userFrom(r).ID); err != nil {
+	if _, err := s.db.Exec(r.Context(), `INSERT INTO issues (id, project_id, title, description, status, created_by, assignee_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+		id, pid, v.Title, v.Description, v.Status, userFrom(r).ID, v.AssigneeID); err != nil {
 		serverError(w, err)
 		return
 	}
@@ -156,22 +247,29 @@ func (s *Server) handleUpdateIssue(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	v, fe := validateIssue(in, true)
+	// 対象が存在しない場合は検証より先に404とする。
+	if ex, err := s.issueExists(r, pid, iid); err != nil {
+		serverError(w, err)
+		return
+	} else if !ex {
+		notFound(w)
+		return
+	}
+	v, fe, err := s.validateIssue(r.Context(), pid, in, true)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	if len(fe) > 0 {
-		// 対象が存在しない場合は検証より先に404としたいので存在確認する。
-		if _, err := s.loadIssue(r, pid, iid); errors.Is(err, pgx.ErrNoRows) {
-			notFound(w)
-			return
-		}
 		writeValidation(w, fe)
 		return
 	}
-	// 値が変わった場合のみ updated_at を更新する。
+	// 値が変わった場合のみ updated_at を更新する（タイトル・説明・状態・担当者）。
 	tag, err := s.db.Exec(r.Context(), `
 		UPDATE issues SET
-		  title=$3, description=$4, status=$5,
-		  updated_at = CASE WHEN (title, description, status) IS DISTINCT FROM ($3::text, $4::text, $5::text) THEN now() ELSE updated_at END
-		WHERE project_id=$1 AND id=$2`, pid, iid, v.Title, v.Description, v.Status)
+		  title=$3, description=$4, status=$5, assignee_id=$6,
+		  updated_at = CASE WHEN (title, description, status, assignee_id) IS DISTINCT FROM ($3::text, $4::text, $5::text, $6::text) THEN now() ELSE updated_at END
+		WHERE project_id=$1 AND id=$2`, pid, iid, v.Title, v.Description, v.Status, v.AssigneeID)
 	if err != nil {
 		serverError(w, err)
 		return

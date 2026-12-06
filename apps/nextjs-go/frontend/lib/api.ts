@@ -54,7 +54,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 }
 
 /** GET して結果を保持するフック。path が null の間は取得しない。 */
-export function useApi<T>(path: string | null) {
+export function useApi<T>(path: string | null, opts: { keepPrevious?: boolean } = {}) {
+  const keepPrevious = opts.keepPrevious ?? false;
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(path !== null);
@@ -78,10 +79,10 @@ export function useApi<T>(path: string | null) {
 
   useEffect(() => {
     setLoading(path !== null);
-    setData(null);
+    if (!keepPrevious) setData(null); // 一覧のページ移動などでは直前の表示を保って切り替わりのちらつきを避ける
     setError(null);
     void load();
-  }, [load, path]);
+  }, [load, path, keepPrevious]);
 
   return { data, error, loading, reload: load };
 }

@@ -47,6 +47,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/projects/{pid}", s.requireAuth(s.handleUpdateProject))
 	mux.HandleFunc("DELETE /api/projects/{pid}", s.requireAuth(s.handleDeleteProject))
 
+	// メンバー管理
+	mux.HandleFunc("GET /api/projects/{pid}/members", s.requireAuth(s.handleListMembers))
+	mux.HandleFunc("POST /api/projects/{pid}/members", s.requireAuth(s.handleAddMember))
+	mux.HandleFunc("DELETE /api/projects/{pid}/members/{uid}", s.requireAuth(s.handleRemoveMember))
+
+	// コメント
+	mux.HandleFunc("GET /api/projects/{pid}/issues/{iid}/comments", s.requireAuth(s.handleListComments))
+	mux.HandleFunc("POST /api/projects/{pid}/issues/{iid}/comments", s.requireAuth(s.handleCreateComment))
+
 	// Issue
 	mux.HandleFunc("GET /api/projects/{pid}/issues", s.requireAuth(s.handleListIssues))
 	mux.HandleFunc("POST /api/projects/{pid}/issues", s.requireAuth(s.handleCreateIssue))

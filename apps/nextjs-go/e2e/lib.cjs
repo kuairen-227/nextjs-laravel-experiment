@@ -93,4 +93,15 @@ async function createIssue(page, { title, description = "", status } = {}) {
   return item;
 }
 
-module.exports = { BASE, PASSWORD, T, assert, setupBrowser, newPage, uniq, login, loginAs, register, logout, freshUser, createProject, openProject, createIssue };
+/** Issue一覧の表示が指定のID列になるまで待つ（再取得中の中間状態を読まないため）。 */
+async function waitIssueIds(page, ids) {
+  await page.waitForFunction(
+    (want) => JSON.stringify([...document.querySelectorAll("[data-testid=issue-item]")].map((e) => e.getAttribute("data-id"))) === JSON.stringify(want),
+    ids,
+  );
+}
+async function waitIssueCount(page, n) {
+  await page.waitForFunction((want) => document.querySelectorAll("[data-testid=issue-item]").length === want, n);
+}
+
+module.exports = { waitIssueIds, waitIssueCount, BASE, PASSWORD, T, assert, setupBrowser, newPage, uniq, login, loginAs, register, logout, freshUser, createProject, openProject, createIssue };

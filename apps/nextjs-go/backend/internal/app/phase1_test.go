@@ -295,8 +295,8 @@ func TestIssueCRUDAndStatus(t *testing.T) {
 		t.Fatalf("get: %d %s", g.status, g.raw)
 	}
 	l := c.do("GET", "/api/projects/project-main/issues", nil)
-	if len(l.list) != 3 {
-		t.Fatalf("list size: %d", len(l.list))
+	if items, _ := l.body["items"].([]any); len(items) != 3 {
+		t.Fatalf("list size: %s", l.raw)
 	}
 	if d := c.do("DELETE", "/api/projects/project-main/issues/"+id, nil); d.status != 200 {
 		t.Fatalf("delete: %d", d.status)
