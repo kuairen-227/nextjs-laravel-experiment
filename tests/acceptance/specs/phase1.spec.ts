@@ -13,6 +13,9 @@ test("Phase 1: seeded login, project and issue CRUD, and project isolation", asy
   await page.getByTestId("project-name").fill(projectName);
   await page.getByTestId("project-description").fill("Phase 1 acceptance");
   await page.getByTestId("project-save").click();
+  const projectSaved = page.getByTestId("project-list").or(page.getByTestId("project-detail")).filter({ hasText: projectName });
+  await expect(projectSaved.first()).toBeVisible();
+  await page.goto("/");
   await expect(page.getByTestId("project-list")).toContainText(projectName);
   await openProject(page, projectName);
   const projectUrl = page.url();
@@ -20,7 +23,9 @@ test("Phase 1: seeded login, project and issue CRUD, and project isolation", asy
   await page.getByTestId("project-edit").click();
   await page.getByTestId("project-name").fill(`${projectName}-edited`);
   await page.getByTestId("project-save").click();
-  await expect(page.getByRole("heading", { name: `${projectName}-edited` })).toBeVisible();
+  const projectUpdated = page.getByTestId("project-list").or(page.getByTestId("project-detail")).filter({ hasText: `${projectName}-edited` });
+  await expect(projectUpdated.first()).toBeVisible();
+  await page.goto(projectUrl);
   await expect(page.getByTestId("project-detail")).toContainText(`${projectName}-edited`);
 
   await page.getByTestId("issue-create").click();
@@ -30,7 +35,7 @@ test("Phase 1: seeded login, project and issue CRUD, and project isolation", asy
   await page.getByTestId("issue-description").fill("Create, update, reopen, and delete");
   await choose(page, "issue-status", "Open");
   await page.getByTestId("issue-save").click();
-  await expect(page.getByTestId("issue-list")).toContainText(issueTitle);
+  await expectIssueSaved(page, issueTitle);
   await page.goto(projectUrl);
   await expect(page.getByTestId("project-detail")).toBeVisible();
   await openIssue(page, issueTitle);
@@ -39,11 +44,14 @@ test("Phase 1: seeded login, project and issue CRUD, and project isolation", asy
   await page.getByTestId("issue-edit").click();
   await choose(page, "issue-status", "Closed");
   await page.getByTestId("issue-save").click();
-  await expect(page.getByTestId("issue-detail")).toContainText("Closed");
+  await expectIssueSaved(page, issueTitle);
   await page.goto(issueUrl);
+  await expect(page.getByTestId("issue-detail")).toContainText("Closed");
   await page.getByTestId("issue-edit").click();
   await choose(page, "issue-status", "Open");
   await page.getByTestId("issue-save").click();
+  await expectIssueSaved(page, issueTitle);
+  await page.goto(issueUrl);
   await expect(page.getByTestId("issue-detail")).toContainText("Open");
 
   await signOut(page);
