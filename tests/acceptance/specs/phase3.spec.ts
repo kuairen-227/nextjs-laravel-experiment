@@ -129,8 +129,11 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await page.getByTestId("issue-create").click();
   await page.getByTestId("issue-title").fill(unassignedTitle);
   await page.getByTestId("issue-description").fill("no assignee notification");
+  const projectUrl = page.url();
   await page.getByTestId("issue-save").click();
-  await expect(page.getByTestId("issue-list")).toContainText(unassignedTitle);
+  await expectIssueSaved(page, unassignedTitle);
+  await page.goto(projectUrl);
+  await expect(page.getByTestId("project-detail")).toBeVisible();
   await openIssue(page, unassignedTitle);
   await page.getByTestId("comment-body").fill("unassigned comment does not notify");
   await page.getByTestId("comment-submit").click();
