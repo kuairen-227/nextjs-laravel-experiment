@@ -25,6 +25,8 @@ import {
 async function search(page: import("@playwright/test").Page, query: string) {
   await page.getByTestId("issue-search").fill(query);
   await page.getByTestId("issue-search-submit").click();
+  // 通信が落ち着くまで待つ。前の検索が処理中のまま次の検索語を入力すると、古い結果が後から表示を上書きしうる。
+  await page.waitForLoadState("networkidle");
 }
 
 test("P2-1 検索とページネーション: AND・大文字小文字・記号・説明文・0件・1ページ20件・条件の維持", async ({ page }) => {
@@ -231,6 +233,9 @@ test("P2-5 プロジェクト境界: 別プロジェクトのIssueは参加者�
   await page.goto(mainUrl);
   await expect(page.getByTestId("not-found")).toBeVisible();
 
+  // 契約は「見つかりません」画面にlogout-buttonがあることを求めない。通常画面へ戻ってからログアウトする。
+  await page.goto("/");
+  await expect(page.getByTestId("project-list")).toBeVisible();
   await signOut(page);
   await signIn(page, "bob@example.test");
   await page.goto(otherIssueUrl);

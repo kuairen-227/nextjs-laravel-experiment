@@ -92,15 +92,15 @@ AI支援との相性は、上記の介入・手戻り・時間・トークン記
 
 | 項目 | 記録 |
 |---|---|
-| 実験開始予定日 | 未記入 |
-| Claude製品／モデル／設定 | 未記入 |
-| 共通起動指示の保存先・SHA | 未記入 |
-| 3構成の実行方式（並行／順次） | 未記入 |
-| OS・CPU・メモリ・ネットワーク条件 | 未記入 |
-| Laravel Go／Laravel Rust／Next.js・Go・Rust・Node.jsの版 | 未記入 |
-| PostgreSQL 16イメージtag／digest | 未記入 |
-| Playwright／Chromiumの版 | 未記入 |
-| 共通仕様・seed・UI契約・suiteのcommit SHA | 未記入 |
-| 実験回数 | 未記入 |
-| 未揃い条件と扱い | 未記入 |
+| 実験開始予定日 | 2026-12-06（UTC。子セッション起動は事前確認完了後） |
+| Claude製品／モデル／設定 | Claude Code（cloud、Claude Agent SDK）、`claude-sonnet-5-5`、effort `medium`、権限モード auto。親子とも同一モデル。子は `create_session` で model・effort を明示指定。利用枠は取得不可 |
+| 共通起動指示の保存先・SHA | [run1/common-instruction.md](run1/common-instruction.md) SHA-256 `fcd944785d0daaec258ef0287cbecc422910046579bce673873a3ded348acf94`。構成別の完成プロンプトは [run1/prompts/](run1/prompts/)（本文は共通、末尾の「この子の割当」のみ差し替え）。ブランチ `claude/jolly-curie-k1ohrb`。各SHAは [run1/preflight.md](run1/preflight.md) |
+| 3構成の実行方式（並行／順次） | 並行（3子を同時に起動。重なり時間は実測して記録） |
+| OS・CPU・メモリ・ネットワーク条件 | Ubuntu 24.04.5、Linux 6.18、4 CPU、16GB、クラウドコンテナ。ネットワークは制限付き（許可: laravel.com、nextjs.org、github.com＋パッケージレジストリ）。GitHubはセッションのプロキシ経由で、匿名git読み取りは可、HTTPのrepoページ・アーカイブ・releasesは403。親子は別コンテナで依存キャッシュは空から開始 |
+| Laravel Go／Laravel Rust／Next.js・Go・Rust・Node.jsの版 | Laravel Go v0.2.0（commit c4f6c76…）／Laravel Rust v0.2.0（commit 46f2828…）／Next.js 16.5.0／Go 1.27.4（Laravel Go・Next.js Go、GOTOOLCHAIN）／Rust 1.100.1（rustup）／Node.js 22.23.5（npm 10.9.9）／Laravel CLI 0.5.1 |
+| PostgreSQL 16イメージtag／digest | `mirror.gcr.io/library/postgres:16`、PostgreSQL 16.16、`sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a`（docker.ioは429） |
+| Playwright／Chromiumの版 | Playwright 1.63.0（lockfile固定）／Google Chrome for Testing 158.0.8127.88（chromium-1243） |
+| 共通仕様・seed・UI契約・suiteのcommit SHA | `main` `3ea189b7bb55e4c1849797e2c34b6e75774518caf0ee42bae08bcd5231292a57`（docs/spec・tests/acceptance・docs/experiment の最終更新commitも同一） |
+| 実験回数 | 各構成1回（run1）。探索的比較で、反復は行わない |
+| 未揃い条件と扱い | (1) docker.ioがrate limitのためmirror.gcr.io経由（digestは固定）。(2) Laravel Go/Rustは `laravel new` が403で未完了のため、公式CLIの代わりに公式タグを `git archive` で展開（latest releaseはユーザーが確認済み、CLI後処理との同等性は部分的に確認）。(3) Next.js Goはアプリ経由のPG16接続を事前確認していない。(4) Rustはコンテナ標準1.97.0が要件1.99未満のため1.100.1を導入、GoもGOTOOLCHAINで1.27.4。(5) 子セッションのトークン・費用の取得可否は未確認。事前確認時間と上記の準備差は実装時間と分けて記録 |
 
