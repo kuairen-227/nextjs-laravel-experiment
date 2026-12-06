@@ -2,7 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
 
-use crate::http::handlers::issues;
+use crate::http::handlers::issues::{self, IssueFilters};
 use crate::http::resources::ProjectView;
 use crate::models::{Project, ProjectMembership, User};
 
@@ -50,16 +50,17 @@ pub async fn store(
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<u64>,
+    Query(filters): Query<IssueFilters>,
 ) -> laravel::Result<Page> {
     let project = Project::find_for(&user, id).await?;
-    let participants = project.participant_ids().await?;
-    let issues = issues::list(&project, &participants).await?;
+    let issues = issues::list(&project, &filters).await?;
 
     Ok(inertia::render(
         "Projects/Show",
         props! {
             project => ProjectView::new(&project, project.role_of(&user)),
             issues,
+            q => filters.q,
         },
     ))
 }

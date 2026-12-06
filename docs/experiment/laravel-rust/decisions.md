@@ -32,3 +32,9 @@
 
 ## 親からの回答
 なし（質問なし）。
+
+## Phase 2 判断
+- 担当者は `issues.assignee_id`（Phase 2マイグレーションで追加）。担当者・コメントは参加者のみ。非参加者を担当者に指定するとフォームエラー。
+- メンバー管理は `/projects/{p}/members`（オーナーのみ、他は404）。メンバー削除時は `Issue::unassign` で担当を外し、作成Issue・コメントは保持して作者を「元メンバー」表示。
+- 検索は `#[laravel::query]` の `q` を空白分割し、語ごとに title/description の `contains`（大文字小文字非区別のLIKE、記号はエスケープ済み）をANDで結合。1ページ20件、`updated_at desc, id desc`。ページ移動時は `q` を維持。
+- ページネーション操作は前/次ボタン（端では無効化）。

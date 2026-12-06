@@ -1,13 +1,14 @@
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { EmptyState, buttonClass, dangerButtonClass, subtleButtonClass } from '../../components/ui';
+import { EmptyState, buttonClass, inputClass, dangerButtonClass, subtleButtonClass } from '../../components/ui';
 import App from '../../layouts/App';
-import { type Issue, type Project, roleLabel } from '../../types';
+import { type Issue, type Paged, type Project, roleLabel } from '../../types';
 
-export default function Show({ project, issues }: { project: Project; issues: Issue[] }) {
+export default function Show({ project, issues, q }: { project: Project; issues: Paged<Issue>; q: string | null }) {
     const [confirming, setConfirming] = useState(false);
     const isOwner = project.role === 'owner';
+    const goTo = (page: number) => router.get(`/projects/${project.id}`, { ...(q ? { q } : {}), page });
 
     return (
         <App>
@@ -23,6 +24,9 @@ export default function Show({ project, issues }: { project: Project; issues: Is
                     <div className="flex flex-wrap items-center gap-3">
                         <Link href={`/projects/${project.id}/edit`} data-testid="project-edit" className={subtleButtonClass}>
                             プロジェクトを編集
+                        </Link>
+                        <Link href={`/projects/${project.id}/members`} data-testid="project-members-open" className={subtleButtonClass}>
+                            メンバー管理
                         </Link>
                         {!confirming && (
                             <button type="button" data-testid="project-delete" className={dangerButtonClass} onClick={() => setConfirming(true)}>
@@ -60,9 +64,31 @@ export default function Show({ project, issues }: { project: Project; issues: Is
                     </Link>
                 </div>
 
+                <form
+                    role="search"
+                    className="flex gap-2"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const keyword = new FormData(event.currentTarget).get('q');
+                        router.get(`/projects/${project.id}`, keyword ? { q: keyword } : {});
+                    }}
+                >
+                    <label htmlFor="issue-search" className="sr-only">
+                        キーワード検索
+                    </label>
+                    <input id="issue-search" data-testid="issue-search" name="q" type="search" placeholder="タイトル・説明を検索" defaultValue={q ?? ''} className={inputClass} />
+                    <button type="submit" data-testid="issue-search-submit" className={subtleButtonClass}>
+                        検索
+                    </button>
+                </form>
+
                 <div data-testid="issue-list" className="space-y-2">
-                    {issues.length === 0 && <EmptyState>Issueがありません。「Issueを作成」から最初のIssueを追加しましょう。</EmptyState>}
-                    {issues.map((issue) => (
+                    {issues.items.length === 0 && (
+                        <EmptyState>
+                            {q ? '条件に一致するIssueがありません。' : 'Issueがありません。「Issueを作成」から最初のIssueを追加しましょう。'}
+                        </EmptyState>
+                    )}
+                    {issues.items.map((issue) => (
                         <Link
                             key={issue.id}
                             href={`/projects/${project.id}/issues/${issue.id}`}
@@ -72,10 +98,37 @@ export default function Show({ project, issues }: { project: Project; issues: Is
                         >
                             <span className="font-medium">{issue.title}</span>
                             <span className="ml-3 rounded bg-slate-100 px-2 py-0.5 text-xs">{issue.status}</span>
+                            <span className="ml-3 text-xs text-slate-600">担当: {issue.assignee?.name ?? '未割当'}</span>
                             <span className="ml-3 text-xs text-slate-500">更新 {issue.updated_at}</span>
                         </Link>
                     ))}
                 </div>
+
+                {issues.last_page > 1 && (
+                    <nav data-testid="issue-pagination" aria-label="ページ移動" className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            data-testid="issue-page-previous"
+                            disabled={issues.current_page <= 1}
+                            className={subtleButtonClass}
+                            onClick={() => goTo(issues.current_page - 1)}
+                        >
+                            前のページ
+                        </button>
+                        <span className="text-sm text-slate-600">
+                            {issues.current_page} / {issues.last_page} ページ（全{issues.total}件）
+                        </span>
+                        <button
+                            type="button"
+                            data-testid="issue-page-next"
+                            disabled={issues.current_page >= issues.last_page}
+                            className={subtleButtonClass}
+                            onClick={() => goTo(issues.current_page + 1)}
+                        >
+                            次のページ
+                        </button>
+                    </nav>
+                )}
             </section>
         </App>
     );

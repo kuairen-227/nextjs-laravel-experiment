@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::models::{Issue, IssueStatus, Project, Role, User};
+use crate::models::{Comment, Issue, IssueStatus, Project, Role, User};
 use crate::support::time::jst;
 
 #[derive(Serialize)]
@@ -43,6 +43,7 @@ pub struct IssueView {
     pub description: Option<String>,
     pub status: IssueStatus,
     pub created_by: AuthorView,
+    pub assignee: Option<UserRef>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -67,8 +68,39 @@ impl IssueView {
                 name: author.map(|user| user.name.clone()).unwrap_or_default(),
                 former: !participants.contains(&issue.created_by_id),
             },
+            assignee: issue.assignee.try_loaded().and_then(|assignee| assignee.as_ref()).map(UserRef::from),
             created_at: jst(issue.created_at),
             updated_at: jst(issue.updated_at),
         }
     }
+}
+
+#[derive(Serialize)]
+pub struct CommentView {
+    pub id: u64,
+    pub body: String,
+    pub author: AuthorView,
+    pub created_at: String,
+}
+
+impl CommentView {
+    pub fn new(comment: &Comment, participants: &[u64]) -> Self {
+        CommentView {
+            id: comment.id,
+            body: comment.body.clone(),
+            author: AuthorView {
+                name: comment.user.try_loaded().map(|user| user.name.clone()).unwrap_or_default(),
+                former: !participants.contains(&comment.user_id),
+            },
+            created_at: jst(comment.created_at),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct Paged<T> {
+    pub items: Vec<T>,
+    pub current_page: u32,
+    pub last_page: u32,
+    pub total: u64,
 }

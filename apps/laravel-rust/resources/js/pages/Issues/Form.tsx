@@ -2,9 +2,9 @@ import { Form, Link } from '@inertiajs/react';
 
 import { Field, FormError, buttonClass, inputClass, subtleButtonClass } from '../../components/ui';
 import App from '../../layouts/App';
-import type { Issue, Project } from '../../types';
+import type { Issue, Project, UserRef } from '../../types';
 
-export default function IssueForm({ project, issue }: { project: Project; issue?: Issue }) {
+export default function IssueForm({ project, issue, members }: { project: Project; issue?: Issue; members: UserRef[] }) {
     const editing = issue !== undefined;
     const base = `/projects/${project.id}/issues`;
 
@@ -37,6 +37,22 @@ export default function IssueForm({ project, issue }: { project: Project; issue?
                             <select id="issue-status" data-testid="issue-status" name="status" defaultValue={issue?.status ?? 'Open'} className={inputClass}>
                                 <option value="Open">Open</option>
                                 <option value="Closed">Closed</option>
+                            </select>
+                        </Field>
+                        <Field id="issue-assignee" label="担当者">
+                            <select
+                                id="issue-assignee"
+                                data-testid="issue-assignee"
+                                name="assignee_id"
+                                defaultValue={issue?.assignee?.id ?? ''}
+                                className={inputClass}
+                            >
+                                <option value="">未割当</option>
+                                {members.map((member) => (
+                                    <option key={member.id} value={member.id}>
+                                        {member.name}
+                                    </option>
+                                ))}
                             </select>
                         </Field>
                         <div className="flex gap-3">

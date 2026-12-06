@@ -38,6 +38,7 @@ struct FixtureIssue {
     status: IssueStatus,
     #[serde(rename = "createdBy")]
     created_by: Option<String>,
+    assignee: Option<String>,
 }
 
 /// Load the shared comparison fixture for a phase into an empty database.
@@ -85,6 +86,7 @@ pub async fn load(
                 description: fixture_issue.description.as_deref(),
                 status: fixture_issue.status,
                 created_by_id: users[author].id,
+                assignee_id: fixture_issue.assignee.as_ref().map(|assignee| users[assignee].id),
             })
             .await?;
         }

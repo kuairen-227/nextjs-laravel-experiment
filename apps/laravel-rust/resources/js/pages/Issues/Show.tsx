@@ -1,11 +1,11 @@
-import { Link, router } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { dangerButtonClass, linkClass, subtleButtonClass } from '../../components/ui';
+import { Field, FormError, buttonClass, dangerButtonClass, inputClass, linkClass, subtleButtonClass } from '../../components/ui';
 import App from '../../layouts/App';
-import type { Issue, Project } from '../../types';
+import type { Comment, Issue, Project } from '../../types';
 
-export default function Show({ project, issue }: { project: Project; issue: Issue }) {
+export default function Show({ project, issue, comments }: { project: Project; issue: Issue; comments: Comment[] }) {
     const [confirming, setConfirming] = useState(false);
     const base = `/projects/${project.id}/issues/${issue.id}`;
 
@@ -20,6 +20,8 @@ export default function Show({ project, issue }: { project: Project; issue: Issu
                 <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
                     <dt className="text-slate-500">状態</dt>
                     <dd data-testid="issue-status-value">{issue.status}</dd>
+                    <dt className="text-slate-500">担当者</dt>
+                    <dd data-testid="issue-assignee">{issue.assignee?.name ?? '未割当'}</dd>
                     <dt className="text-slate-500">作成者</dt>
                     <dd>{issue.created_by.former ? '元メンバー' : issue.created_by.name}</dd>
                     <dt className="text-slate-500">作成日時</dt>
@@ -56,6 +58,33 @@ export default function Show({ project, issue }: { project: Project; issue: Issu
                         </div>
                     </div>
                 )}
+            </section>
+
+            <section className="space-y-3">
+                <h2 className="text-xl font-semibold">コメント</h2>
+                <ul data-testid="comment-list" className="space-y-2">
+                    {comments.map((comment) => (
+                        <li key={comment.id} data-testid="comment-item" data-id={comment.id} className="rounded border border-slate-200 bg-white p-3">
+                            <p className="whitespace-pre-wrap">{comment.body}</p>
+                            <p className="mt-1 text-xs text-slate-500">
+                                {comment.author.former ? '元メンバー' : comment.author.name} ・ {comment.created_at}
+                            </p>
+                        </li>
+                    ))}
+                </ul>
+                <Form action={`${base}/comments`} method="post" resetOnSuccess className="space-y-3 rounded border border-slate-200 bg-white p-4">
+                    {({ errors, processing }) => (
+                        <>
+                            <FormError errors={errors} />
+                            <Field id="comment-body" label="コメント">
+                                <textarea id="comment-body" data-testid="comment-body" name="body" rows={3} className={inputClass} />
+                            </Field>
+                            <button type="submit" data-testid="comment-submit" disabled={processing} className={buttonClass}>
+                                コメントを投稿
+                            </button>
+                        </>
+                    )}
+                </Form>
             </section>
         </App>
     );

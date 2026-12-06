@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{home, issues, projects, registrations, sessions};
+use crate::http::handlers::{comments, home, issues, members, projects, registrations, sessions};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
@@ -30,6 +30,11 @@ pub fn routes(route: &mut Router) {
         route.get("/projects/{project}/issues/{issue}/edit", issues::edit);
         route.put("/projects/{project}/issues/{issue}", issues::update);
         route.delete("/projects/{project}/issues/{issue}", issues::destroy);
+        route.post("/projects/{project}/issues/{issue}/comments", comments::store);
+
+        route.get("/projects/{project}/members", members::index);
+        route.post("/projects/{project}/members", members::store);
+        route.delete("/projects/{project}/members/{membership}", members::destroy);
     });
 
     route
