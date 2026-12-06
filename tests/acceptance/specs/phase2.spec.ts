@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { choose, openProject, openMembers, openIssueSearch, openIssue, expectIssueSaved, signIn, signOut } from "./support.js";
+import { choose, openProject, openMembers, openIssueSearch, openIssue, expectIssueSaved, expectUnavailable, signIn, signOut } from "./support.js";
 
 test("Phase 2: search, pagination, membership, assignment, comments, and isolation", async ({ page }) => {
   await signIn(page, "alice@example.test");
@@ -98,16 +98,16 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
   await expect(page.getByTestId("project-list")).toContainText("Issue Tracker開発");
   await page.goto(projectUrl);
   await expect(page.getByRole("heading", { name: "チーム改善" })).toBeVisible();
-  await expect(page.getByTestId("project-edit")).toHaveCount(0);
-  await expect(page.getByTestId("project-delete")).toHaveCount(0);
+  await expectUnavailable(page, "project-edit");
+  await expectUnavailable(page, "project-delete");
   const memberEntry = page.getByTestId("project-members-open");
   if (await memberEntry.isVisible().catch(() => false)) {
     await openMembers(page);
-    await expect(page.getByTestId("member-add")).toHaveCount(0);
-    await expect(page.getByTestId("member-remove")).toHaveCount(0);
+    await expectUnavailable(page, "member-add");
+    await expectUnavailable(page, "member-remove");
   } else {
-    await expect(page.getByTestId("member-add")).toHaveCount(0);
-    await expect(page.getByTestId("member-remove")).toHaveCount(0);
+    await expectUnavailable(page, "member-add");
+    await expectUnavailable(page, "member-remove");
   }
   await page.goto(issueUrl);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
