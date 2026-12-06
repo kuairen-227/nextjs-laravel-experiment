@@ -5,7 +5,7 @@
 ## 実行方法
 
 1. 対象アプリを起動します（`make up`）。
-2. `tests/acceptance` で `npm install` を実行します。
+2. `tests/acceptance` で `npm install` を実行します。Chromiumが環境にない場合は、`npx playwright install chromium` を実行します。
 3. 対象アプリのディレクトリとURLを指定して、Phaseごとのコマンドを実行します。各コマンドは先に対象アプリで `make reset PHASE=n` を呼び、対応する共通fixtureを投入します。
 
 Linux/macOSの例:
