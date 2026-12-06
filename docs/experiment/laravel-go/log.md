@@ -11,7 +11,7 @@
 - 経過: 公式ドキュメント・スキル資料の読み込み、テンプレート展開、依存準備（`key:generate` 約41秒、`npm ci` 約8秒）、DB起動、バックエンド・フロント・フィクスチャ・テスト作成。
 - 手戻り（実装中に自分で直したコンパイル/設計上の修正）: ①Makefile生成コマンドが安全チェックに拒否され書き直し（1回）、②`Constrained("users")` の引数誤り→`References("users")`（1回）、③ `AssertRedirect()` の引数誤り（1回）、④テストDB接続先が`.env`に無く失敗→MakefileでDATABASE_URLを`.env`へ書き込む（1回）。
 - 依存・環境準備: Go 1.27.4取得は準備済み。`key:generate` 約41秒、`npm ci` 約8秒、`npm run build` 約1秒、Postgresイメージ取得（`docker pull`）数秒、`dockerd` 起動数秒。
-- 自己確認: `make test PHASE=2` 14テスト＋公式サンプル1件 PASS（参考値）。自作のPlaywrightスモーク（ログイン・検索・ページ移動・Issue作成/コメント/削除・404・メンバー追加）で主要導線を確認。共通受け入れスイートは使用していない。
+- 自己確認: `make test PHASE=2` 13テスト（Phase 1:8、Phase 2:5）＋公式サンプル1件 PASS（参考値）。自作のPlaywrightスモーク（ログイン・検索・ページ移動・Issue作成/コメント/削除・404・メンバー追加）で主要導線を確認。共通受け入れスイートは使用していない。
 
 ## Phase 3
 
@@ -19,7 +19,7 @@
 - Phase 3 開始: 2026-12-06T12:59:22Z
 - Phase 3 完了: 2026-12-06T13:05:29Z（実装・`make test PHASE=3`・migrate-check・自作Playwrightスモーク確認まで）。
 - 手戻り: ①JSX編集時の置換ミスでビルド失敗（`Projects/Show.tsx` の閉じタグ重複。1回）、②Playwright確認で `project-item`/`issue-item` が行内リンクのみだと行の中央クリックで遷移しない→要素自体をリンク化（1回）、③ラベルのチェックボックスが制御コンポーネントでサーバー応答まで反映されず自作テストが失敗→楽観的ローカル状態を追加（1回）。いずれも自作スモークで発見。
-- 自己確認: `make test PHASE=3` 21テスト（Phase 1:9、Phase 2:5、Phase 3:7）＋公式サンプル1件 PASS（参考値）。
+- 自己確認: `make test PHASE=3` 20テスト（Phase 1:8、Phase 2:5、Phase 3:7）＋公式サンプル1件 PASS（参考値）。
 
 ### Phase 3 のDB移行確認（`make migrate-check`）
 
