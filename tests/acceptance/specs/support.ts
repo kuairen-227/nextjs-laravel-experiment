@@ -47,3 +47,21 @@ export async function openIssue(page: Page, title: string) {
   await expect(item).toBeVisible();
   await item.click();
 }
+
+export async function choose(page: Page, testId: string, label: string) {
+  const control = page.getByTestId(testId);
+  const tag = await control.evaluate((element) => element.tagName.toLowerCase());
+  if (tag === "select") {
+    await control.selectOption({ label });
+    return;
+  }
+
+  await control.click();
+  const choice = page.getByRole("option", { name: label }).or(
+    page.getByRole("checkbox", { name: label }),
+  ).or(
+    page.getByRole("button", { name: label }),
+  ).first();
+  await expect(choice).toBeVisible();
+  await choice.click();
+}
