@@ -39,6 +39,7 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
   await expect(page.getByTestId("project-list")).toBeVisible();
   await openProject(page, "チーム改善");
   const projectUrl = page.url();
+  await openMembers(page);
   await page.getByTestId("member-email").fill("charlie@example.test");
   await page.getByTestId("member-add").click();
   const charlie = page.getByTestId("member-item").filter({ hasText: "Charlie" });
