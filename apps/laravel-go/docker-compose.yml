@@ -1,0 +1,19 @@
+name: lg
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: lg
+      POSTGRES_PASSWORD: lg_pass
+      POSTGRES_DB: lg_app
+    ports:
+      - "15101:5432"
+    volumes:
+      - lg_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lg -d lg_app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  lg_pgdata:
