@@ -13,6 +13,11 @@ export function Layout({ children }: { children: ReactNode }) {
                         Issue Tracker
                     </Link>
                     {user && <Link href="/">プロジェクト一覧</Link>}
+                    {user && (
+                        <Link href="/notifications" data-testid="notification-open">
+                            通知
+                        </Link>
+                    )}
                 </nav>
                 <div className="flex items-center gap-3">
                     {user ? (
@@ -45,7 +50,11 @@ export function FormError({ errors }: { errors: Record<string, string | undefine
     if (messages.length === 0) return null;
 
     return (
-        <div data-testid="form-error" role="alert" className="mb-3 rounded border border-red-400 bg-red-50 p-3 text-red-800">
+        <div
+            data-testid="form-error"
+            role="alert"
+            className="mb-3 rounded border border-red-400 bg-red-50 p-3 text-red-800"
+        >
             <ul>
                 {messages.map((m) => (
                     <li key={m}>{m}</li>

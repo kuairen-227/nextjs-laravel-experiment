@@ -22,12 +22,22 @@ export default function Index({ project, members, canManage }: Props) {
             <h1 className="my-3 text-2xl font-bold">メンバー管理</h1>
             <ul data-testid="member-list" className="mb-6 flex flex-col gap-2">
                 {members.map((m) => (
-                    <li key={m.id} data-testid="member-item" data-id={m.id} className="flex items-center gap-3 rounded border p-3">
+                    <li
+                        key={m.id}
+                        data-testid="member-item"
+                        data-id={m.id}
+                        className="flex items-center gap-3 rounded border p-3"
+                    >
                         <span>{m.name}</span>
                         <span className="text-sm text-slate-600">{m.email}</span>
                         <span className="text-sm">{m.isOwner ? 'オーナー' : 'メンバー'}</span>
                         {canManage && !m.isOwner && (
-                            <button type="button" data-testid="member-remove" className="ml-auto rounded border px-2 py-1" onClick={() => router.delete(`${base}/members/${m.id}`, { preserveScroll: true })}>
+                            <button
+                                type="button"
+                                data-testid="member-remove"
+                                className="ml-auto rounded border px-2 py-1"
+                                onClick={() => router.delete(`${base}/members/${m.id}`, { preserveScroll: true })}
+                            >
                                 削除
                             </button>
                         )}
@@ -40,7 +50,12 @@ export default function Index({ project, members, canManage }: Props) {
                     <FormError errors={form.errors} />
                     <label>
                         メールアドレス
-                        <input data-testid="member-email" className={inputClass} value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} />
+                        <input
+                            data-testid="member-email"
+                            className={inputClass}
+                            value={form.data.email}
+                            onChange={(e) => form.setData('email', e.target.value)}
+                        />
                     </label>
                     <button type="submit" data-testid="member-add" className={buttonClass} disabled={form.processing}>
                         追加

@@ -17,11 +17,23 @@ export default function Login() {
             <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
                 <label>
                     メールアドレス
-                    <input data-testid="login-email" type="email" className={inputClass} value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} />
+                    <input
+                        data-testid="login-email"
+                        type="email"
+                        className={inputClass}
+                        value={form.data.email}
+                        onChange={(e) => form.setData('email', e.target.value)}
+                    />
                 </label>
                 <label>
                     パスワード
-                    <input data-testid="login-password" type="password" className={inputClass} value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} />
+                    <input
+                        data-testid="login-password"
+                        type="password"
+                        className={inputClass}
+                        value={form.data.password}
+                        onChange={(e) => form.setData('password', e.target.value)}
+                    />
                 </label>
                 <button type="submit" data-testid="login-submit" className={buttonClass} disabled={form.processing}>
                     ログイン

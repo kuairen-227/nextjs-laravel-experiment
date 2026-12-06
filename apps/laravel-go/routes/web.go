@@ -11,7 +11,9 @@ import (
 	authhandlers "app/handlers/auth"
 	"app/handlers/comments"
 	"app/handlers/issues"
+	"app/handlers/labels"
 	"app/handlers/members"
+	"app/handlers/notifications"
 	"app/handlers/projects"
 )
 
@@ -47,6 +49,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/projects/{project}/issues/{issue}", issues.Destroy).Name("issues.destroy")
 
 		route.Post("/projects/{project}/issues/{issue}/comments", comments.Store).Name("comments.store")
+		route.Put("/projects/{project}/issues/{issue}/labels", labels.Sync).Name("issues.labels.sync")
+
+		route.Get("/projects/{project}/labels", labels.Index).Name("labels.index")
+		route.Post("/projects/{project}/labels", labels.Store).Name("labels.store")
+		route.Delete("/projects/{project}/labels/{label}", labels.Destroy).Name("labels.destroy")
+
+		route.Get("/notifications", notifications.Index).Name("notifications.index")
+		route.Get("/notifications/{notification}", notifications.Open).Name("notifications.open")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

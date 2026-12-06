@@ -20,11 +20,21 @@ export default function Form({ project }: Props) {
             <form onSubmit={submit} className="flex max-w-lg flex-col gap-3">
                 <label>
                     プロジェクト名
-                    <input data-testid="project-name" className={inputClass} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
+                    <input
+                        data-testid="project-name"
+                        className={inputClass}
+                        value={form.data.name}
+                        onChange={(e) => form.setData('name', e.target.value)}
+                    />
                 </label>
                 <label>
                     説明
-                    <textarea data-testid="project-description" className={inputClass} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} />
+                    <textarea
+                        data-testid="project-description"
+                        className={inputClass}
+                        value={form.data.description}
+                        onChange={(e) => form.setData('description', e.target.value)}
+                    />
                 </label>
                 <div className="flex gap-3">
                     <button type="submit" data-testid="project-save" className={buttonClass} disabled={form.processing}>

@@ -82,7 +82,26 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	history, err := model.Query[models.IssueStatusHistory]().WhereEq("issue_id", issue.ID).
+		OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	projectLabels, err := model.Query[models.Label]().WhereEq("project_id", project.ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	assigned, err := model.Query[models.IssueLabel]().WhereEq("issue_id", issue.ID).Pluck[int64](r, "label_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	ids := []int64{issue.CreatedBy}
+	for _, h := range history {
+		ids = append(ids, h.ChangedBy)
+	}
 	if issue.AssigneeID != nil {
 		ids = append(ids, *issue.AssigneeID)
 	}
@@ -107,8 +126,18 @@ func Show(r *web.Request) *web.Response {
 		assignee = names[*issue.AssigneeID]
 	}
 
+	historyItems := make([]inertia.Props, 0, len(history))
+	for _, h := range history {
+		historyItems = append(historyItems, inertia.Props{
+			"id": h.ID, "from": h.FromStatus, "to": h.ToStatus, "by": names[h.ChangedBy], "at": models.FormatJST(h.CreatedAt),
+		})
+	}
+
 	return inertia.Render("Issues/Show", inertia.Props{
-		"project": inertia.Props{"id": project.ID, "name": project.Name},
+		"labels":   projectLabels,
+		"labelIds": assigned,
+		"history":  historyItems,
+		"project":  inertia.Props{"id": project.ID, "name": project.Name},
 		"issue": inertia.Props{
 			"id": issue.ID, "title": issue.Title, "description": issue.Description, "status": issue.Status,
 			"author": names[issue.CreatedBy], "assignee": assignee,
@@ -157,9 +186,18 @@ func Update(r *web.Request) *web.Response {
 
 	if changed {
 		err = db.Transaction(r, func(ctx context.Context) error {
-			return model.Update(ctx, &issue, db.Values{
+			previous := issue.Status
+
+			err := model.Update(ctx, &issue, db.Values{
 				"title": form.Title, "description": form.Description, "status": form.Status,
 				"assignee_id": form.AssigneeID, "updated_at": time.Now(),
+			})
+			if err != nil || previous == form.Status {
+				return err
+			}
+
+			return model.Create(ctx, &models.IssueStatusHistory{
+				IssueID: issue.ID, FromStatus: previous, ToStatus: form.Status, ChangedBy: models.CurrentUser(ctx).ID,
 			})
 		})
 		if err != nil {

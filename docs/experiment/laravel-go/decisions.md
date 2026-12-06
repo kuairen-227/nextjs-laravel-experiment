@@ -52,3 +52,14 @@
 ## 親からの回答
 
 （なし）
+
+## Phase 3 の設計判断
+
+- **テーブル追加（新規マイグレーション `2026_12_06_000002_create_phase3_tables`、既存マイグレーションは編集しない）**: `labels`（project_id、name、color）、`issue_labels`（(issue,label)一意）、`issue_status_histories`（from/to/changed_by/created_at）、`notifications`（user_id、kind、issue_id、comment_id、read_at）。既存テーブルは無変更。親削除は外部キーの `ON DELETE CASCADE`（Issue削除→付与・履歴・通知・コメント、プロジェクト削除→ラベル含む全て）。
+- **ラベル名の大文字小文字無視の一意性**: スキーマビルダーは式インデックスを持たないため、同じマイグレーション内で `db.Exec` により `CREATE UNIQUE INDEX ... (project_id, lower(name))` を作成。ハンドラーでも事前チェックして日本語エラーを返す。色は `models.LabelColors`（固定8色）を `rule.In` で検証（パレット外はサーバーで拒否）。
+- **Issueへのラベル付与**: `PUT /projects/{p}/issues/{i}/labels`（`label_ids` の集合で置換）。詳細画面のチェックボックス群（`issue-labels`）で即時反映。他プロジェクトのラベルIDが含まれる場合は422で全体を拒否。付与はIssueの `updated_at` を変えない（仕様の更新契機に含まれない）。
+- **状態履歴**: Issue更新と履歴作成を同一トランザクションで実行。状態が実際に変わる場合のみ記録（同状態は履歴なし）。作成時の初期状態は履歴にしない。過去Issueへの遡及生成はしない。表示は `id` 降順（新しい順）。
+- **通知**: コメント作成と通知作成を同一トランザクションで実行。担当者なし・投稿者自身が担当者のときは作成しない。通知の受信者はコメント時点の担当者で固定（後で担当者が変わっても変更しない）。通知を開く `GET /notifications/{id}`（本人のみ。他人のIDは404）が既読化してIssueへリダイレクト。一覧の項目自体を対象Issueへのリンクにし、既読は `既読/未読` 表示・`aria-label`・`data-read` で判別可能。メンバーを外された後は、本人の通知一覧には残るがIssueタイトルは表示せず、開いても対象Issueは404。
+- **複合検索**: クエリ文字列 `q, status, assignee, unassigned, label, page` をAND結合（`models.SearchIssues`）。Phase 2の簡易検索フォーム（`issue-search`）と、Phase 3の絞り込みフォーム（`filter-*`）を同じ画面に併置し、ページ移動リンクは全条件を引き継ぐ。`filter-clear` はキーワードを含む全条件を解除。
+- **ラベル管理画面**: プロジェクト参加者なら誰でも作成・削除でき（仕様に権限制限の記載なし）、削除は確認なし。
+- **変更範囲（拡張時の影響）**: 既存ハンドラーの変更は `issues.Update`（履歴作成）、`issues.Show`（履歴・ラベルprops）、`comments.Store`（通知）、`projects.Show`（フィルタ・ラベル）、`models.SearchIssues`（条件追加）と、各画面コンポーネントの追記。Phase 1・2のテストは無修正で通過。

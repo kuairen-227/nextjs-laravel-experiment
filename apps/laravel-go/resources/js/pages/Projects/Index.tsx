@@ -13,15 +13,24 @@ export default function Index({ projects }: { projects: Project[] }) {
                 </Link>
             </div>
             <div data-testid="project-list">
-                {projects.length === 0 && <EmptyState>プロジェクトがありません。「プロジェクトを作成」から作成してください。</EmptyState>}
+                {projects.length === 0 && (
+                    <EmptyState>プロジェクトがありません。「プロジェクトを作成」から作成してください。</EmptyState>
+                )}
                 <ul className="flex flex-col gap-2">
                     {projects.map((p) => (
-                        <li key={p.id} data-testid="project-item" data-id={p.id} className="rounded border p-3">
-                            <Link href={`/projects/${p.id}`} className="font-semibold underline">
-                                {p.name}
+                        <li key={p.id}>
+                            <Link
+                                href={`/projects/${p.id}`}
+                                data-testid="project-item"
+                                data-id={p.id}
+                                className="block rounded border p-3"
+                            >
+                                <span className="font-semibold underline">{p.name}</span>
+                                <span className="ml-3 text-sm text-slate-600">
+                                    {p.role === 'Owner' ? 'オーナー' : 'メンバー'}
+                                </span>
+                                {p.description && <span className="block text-sm text-slate-600">{p.description}</span>}
                             </Link>
-                            <span className="ml-3 text-sm text-slate-600">{p.role === 'Owner' ? 'オーナー' : 'メンバー'}</span>
-                            {p.description && <p className="text-sm text-slate-600">{p.description}</p>}
                         </li>
                     ))}
                 </ul>

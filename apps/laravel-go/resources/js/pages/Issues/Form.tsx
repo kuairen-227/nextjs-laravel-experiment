@@ -34,22 +34,43 @@ export default function Form({ project, members, issue }: Props) {
             <form onSubmit={submit} className="flex max-w-xl flex-col gap-3">
                 <label>
                     タイトル
-                    <input data-testid="issue-title" className={inputClass} value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} />
+                    <input
+                        data-testid="issue-title"
+                        className={inputClass}
+                        value={form.data.title}
+                        onChange={(e) => form.setData('title', e.target.value)}
+                    />
                 </label>
                 <label>
                     説明
-                    <textarea data-testid="issue-description" rows={5} className={inputClass} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} />
+                    <textarea
+                        data-testid="issue-description"
+                        rows={5}
+                        className={inputClass}
+                        value={form.data.description}
+                        onChange={(e) => form.setData('description', e.target.value)}
+                    />
                 </label>
                 <label>
                     状態
-                    <select data-testid="issue-status" className={inputClass} value={form.data.status} onChange={(e) => form.setData('status', e.target.value)}>
+                    <select
+                        data-testid="issue-status"
+                        className={inputClass}
+                        value={form.data.status}
+                        onChange={(e) => form.setData('status', e.target.value)}
+                    >
                         <option value="Open">Open</option>
                         <option value="Closed">Closed</option>
                     </select>
                 </label>
                 <label>
                     担当者
-                    <select data-testid="issue-assignee" className={inputClass} value={form.data.assignee_id} onChange={(e) => form.setData('assignee_id', e.target.value)}>
+                    <select
+                        data-testid="issue-assignee"
+                        className={inputClass}
+                        value={form.data.assignee_id}
+                        onChange={(e) => form.setData('assignee_id', e.target.value)}
+                    >
                         <option value="">未割当</option>
                         {members.map((m) => (
                             <option key={m.id} value={m.id}>

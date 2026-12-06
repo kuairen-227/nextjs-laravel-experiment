@@ -130,8 +130,12 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 type ShowQuery struct {
-	Q    string `json:"q"`
-	Page int    `json:"page"`
+	Q          string `json:"q"`
+	Status     string `json:"status"`
+	Assignee   int64  `json:"assignee"`
+	Unassigned bool   `json:"unassigned"`
+	Label      int64  `json:"label"`
+	Page       int    `json:"page"`
 }
 
 func Show(r *web.Request) *web.Response {
@@ -148,7 +152,11 @@ func Show(r *web.Request) *web.Response {
 	}
 	page := max(query.Page, 1)
 
-	issues, total, err := models.SearchIssues(r, project.ID, models.IssueFilters{Q: query.Q}, page)
+	filters := models.IssueFilters{
+		Q: query.Q, Status: query.Status, Assignee: query.Assignee, Unassigned: query.Unassigned, Label: query.Label,
+	}
+
+	issues, total, err := models.SearchIssues(r, project.ID, filters, page)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -165,9 +173,16 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	labelsByIssue, err := models.IssueLabelNames(r, issues)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	items := make([]inertia.Props, 0, len(issues))
 	for _, issue := range issues {
-		item := inertia.Props{"id": issue.ID, "title": issue.Title, "status": issue.Status, "assignee": nil}
+		item := inertia.Props{
+			"id": issue.ID, "title": issue.Title, "status": issue.Status, "assignee": nil, "labels": labelsByIssue[issue.ID],
+		}
 		if issue.AssigneeID != nil {
 			item["assignee"] = names[*issue.AssigneeID]
 		}
@@ -179,6 +194,21 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	users, err := models.MemberUsers(r, project.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	projectLabels, err := model.Query[models.Label]().WhereEq("project_id", project.ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	members := make([]inertia.Props, 0, len(users))
+	for _, u := range users {
+		members = append(members, inertia.Props{"id": u.ID, "name": u.Name})
+	}
+
 	return inertia.Render("Projects/Show", inertia.Props{
 		"project":  inertia.Props{"id": project.ID, "name": project.Name, "description": project.Description, "owner": owner.Name},
 		"role":     member.Role,
@@ -186,6 +216,11 @@ func Show(r *web.Request) *web.Response {
 		"total":    total,
 		"page":     page,
 		"lastPage": max((total+models.IssuesPerPage-1)/models.IssuesPerPage, 1),
-		"filters":  inertia.Props{"q": query.Q},
+		"members":  members,
+		"labels":   projectLabels,
+		"filters": inertia.Props{
+			"q": query.Q, "status": query.Status, "assignee": query.Assignee,
+			"unassigned": query.Unassigned, "label": query.Label,
+		},
 	})
 }

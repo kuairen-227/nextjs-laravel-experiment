@@ -17,15 +17,32 @@ export default function Register() {
             <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
                 <label>
                     名前
-                    <input data-testid="register-name" className={inputClass} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
+                    <input
+                        data-testid="register-name"
+                        className={inputClass}
+                        value={form.data.name}
+                        onChange={(e) => form.setData('name', e.target.value)}
+                    />
                 </label>
                 <label>
                     メールアドレス
-                    <input data-testid="register-email" type="email" className={inputClass} value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} />
+                    <input
+                        data-testid="register-email"
+                        type="email"
+                        className={inputClass}
+                        value={form.data.email}
+                        onChange={(e) => form.setData('email', e.target.value)}
+                    />
                 </label>
                 <label>
                     パスワード
-                    <input data-testid="register-password" type="password" className={inputClass} value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} />
+                    <input
+                        data-testid="register-password"
+                        type="password"
+                        className={inputClass}
+                        value={form.data.password}
+                        onChange={(e) => form.setData('password', e.target.value)}
+                    />
                 </label>
                 <button type="submit" data-testid="register-submit" className={buttonClass} disabled={form.processing}>
                     登録する

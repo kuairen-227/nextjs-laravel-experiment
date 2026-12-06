@@ -10,7 +10,11 @@ import (
 const IssuesPerPage = 20
 
 type IssueFilters struct {
-	Q string `json:"q"`
+	Q          string `json:"q"`
+	Status     string `json:"status"`
+	Assignee   int64  `json:"assignee"`
+	Unassigned bool   `json:"unassigned"`
+	Label      int64  `json:"label"`
 }
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
@@ -22,6 +26,19 @@ func SearchIssues(ctx context.Context, projectID int64, filters IssueFilters, pa
 	for _, term := range strings.Fields(filters.Q) {
 		pattern := "%" + likeEscaper.Replace(term) + "%"
 		query = query.WhereRaw(`(title ILIKE ? ESCAPE '\' OR COALESCE(description, '') ILIKE ? ESCAPE '\')`, pattern, pattern)
+	}
+
+	if filters.Status != "" {
+		query = query.WhereEq("status", filters.Status)
+	}
+	if filters.Assignee != 0 {
+		query = query.WhereEq("assignee_id", filters.Assignee)
+	}
+	if filters.Unassigned {
+		query = query.WhereNull("assignee_id")
+	}
+	if filters.Label != 0 {
+		query = query.WhereRaw("id IN (SELECT issue_id FROM issue_labels WHERE label_id = ?)", filters.Label)
 	}
 
 	total, err := query.Count(ctx)

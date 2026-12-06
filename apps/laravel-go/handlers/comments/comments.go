@@ -1,6 +1,9 @@
 package comments
 
 import (
+	"context"
+
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -36,7 +39,21 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Create(r, &models.Comment{IssueID: issue.ID, UserID: user.ID, Body: form.Body}); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		comment := models.Comment{IssueID: issue.ID, UserID: user.ID, Body: form.Body}
+		if err := model.Create(ctx, &comment); err != nil {
+			return err
+		}
+
+		if issue.AssigneeID == nil || *issue.AssigneeID == user.ID {
+			return nil
+		}
+
+		return model.Create(ctx, &models.Notification{
+			UserID: *issue.AssigneeID, Kind: models.NotificationComment, IssueID: issue.ID, CommentID: comment.ID,
+		})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
