@@ -58,7 +58,17 @@ func (c *IssueController) Show(ctx http.Context) http.Response {
 	for k := range cs {
 		comments = append(comments, commentDTO(&cs[k]))
 	}
-	return Render(ctx, "Issues/Show", map[string]any{"project": projectDTO(p.Project), "issue": issueDTO(i), "comments": comments})
+	hs, _ := services.ListStatusHistory(i.ID)
+	history := make([]map[string]any, 0, len(hs))
+	for k := range hs {
+		history = append(history, historyDTO(&hs[k]))
+	}
+	attached, _ := services.IssueLabels([]string{i.ID})
+	all, _ := services.ListLabels(p.ID)
+	return Render(ctx, "Issues/Show", map[string]any{
+		"project": projectDTO(p.Project), "issue": issueDTO(i), "comments": comments, "history": history,
+		"labels": labelDTOs(attached[i.ID]), "availableLabels": labelDTOs(all),
+	})
 }
 
 func (c *IssueController) Edit(ctx http.Context) http.Response {
@@ -75,7 +85,7 @@ func (c *IssueController) Update(ctx http.Context) http.Response {
 		return NotFound(ctx)
 	}
 	base := "/projects/" + p.ID + "/issues/" + i.ID
-	if errs := services.UpdateIssue(i, Input(ctx, "title"), Input(ctx, "description"), Input(ctx, "status"), Input(ctx, "assignee")); errs.Any() {
+	if errs := services.UpdateIssue(i, CurrentUser(ctx).ID, Input(ctx, "title"), Input(ctx, "description"), Input(ctx, "status"), Input(ctx, "assignee")); errs.Any() {
 		return RedirectWithErrors(ctx, base+"/edit", errs)
 	}
 	ctx.Request().Session().Flash("success", "Issueを更新しました。")
@@ -111,4 +121,27 @@ func (c *IssueController) StoreComment(ctx http.Context) http.Response {
 	}
 	ctx.Request().Session().Flash("success", "コメントを投稿しました。")
 	return Redirect(ctx, base)
+}
+
+// AttachLabel attaches a project label to the issue.
+func (c *IssueController) AttachLabel(ctx http.Context) http.Response {
+	p, i := load(ctx)
+	if i == nil {
+		return NotFound(ctx)
+	}
+	base := "/projects/" + p.ID + "/issues/" + i.ID
+	if errs := services.AttachLabel(i, Input(ctx, "label")); errs.Any() {
+		return RedirectWithErrors(ctx, base, errs)
+	}
+	return Redirect(ctx, base)
+}
+
+// DetachLabel removes a label from the issue.
+func (c *IssueController) DetachLabel(ctx http.Context) http.Response {
+	p, i := load(ctx)
+	if i == nil {
+		return NotFound(ctx)
+	}
+	_ = services.DetachLabel(i, ctx.Request().Route("label"))
+	return Redirect(ctx, "/projects/"+p.ID+"/issues/"+i.ID)
 }

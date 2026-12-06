@@ -99,6 +99,7 @@ run('Phase 2 acceptance', () => {
     await a.page.goto('/projects/project-main/issues/issue-005') // unassigned, created by Bob
     assert.equal(await text(a.page.getByTestId('issue-detail-assignee')), '未割当')
     await a.page.getByTestId('issue-edit').click()
+    await a.page.getByTestId('issue-assignee').locator('option').nth(3).waitFor({ state: 'attached' })
     const options = await a.page.getByTestId('issue-assignee').locator('option').allInnerTexts()
     assert.deepEqual(options.map((o) => o.trim()), ['未割当', 'Alice', 'Bob', 'Charlie'], 'only project participants are selectable (no Dave)')
     await a.page.getByTestId('issue-assignee').selectOption({ label: 'Charlie' })

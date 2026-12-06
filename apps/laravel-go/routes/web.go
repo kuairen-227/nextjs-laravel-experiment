@@ -43,6 +43,16 @@ func Web() {
 			g.Put("/projects/{project}", projects.Update)
 			g.Delete("/projects/{project}", projects.Destroy)
 
+			labels := controllers.NewLabelController()
+			g.Get("/projects/{project}/labels", labels.Index)
+			g.Post("/projects/{project}/labels", labels.Store)
+			g.Delete("/projects/{project}/labels/{label}", labels.Destroy)
+
+			notifications := controllers.NewNotificationController()
+			g.Get("/notifications", notifications.Index)
+			g.Get("/notifications/{notification}/open", notifications.Open)
+			g.Put("/notifications/{notification}/read", notifications.Read)
+
 			members := controllers.NewMemberController()
 			g.Get("/projects/{project}/members", members.Index)
 			g.Post("/projects/{project}/members", members.Store)
@@ -50,6 +60,8 @@ func Web() {
 
 			issues := controllers.NewIssueController()
 			g.Post("/projects/{project}/issues/{issue}/comments", issues.StoreComment)
+			g.Post("/projects/{project}/issues/{issue}/labels", issues.AttachLabel)
+			g.Delete("/projects/{project}/issues/{issue}/labels/{label}", issues.DetachLabel)
 			g.Get("/projects/{project}/issues/new", issues.Create)
 			g.Post("/projects/{project}/issues", issues.Store)
 			g.Get("/projects/{project}/issues/{issue}", issues.Show)

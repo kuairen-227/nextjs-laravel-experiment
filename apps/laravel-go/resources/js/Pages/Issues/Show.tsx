@@ -1,15 +1,20 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react'
 import { FormErrors } from '../../Layout'
+import { LabelChip } from '../Labels/Index'
 import { useState } from 'react'
 
 type Project = { id: string; name: string }
 type Issue = { id: string; title: string; description: string; status: string; creatorName: string; assigneeName: string; createdAt: string; updatedAt: string }
+type Label = { id: string; name: string; hex: string }
+type History = { id: string; from: string; to: string; changedBy: string; changedAt: string }
 type Comment = { id: string; body: string; authorName: string; createdAt: string }
 
-export default function Show({ project, issue, comments }: { project: Project; issue: Issue; comments: Comment[] }) {
+export default function Show({ project, issue, comments, history, labels, availableLabels }: { project: Project; issue: Issue; comments: Comment[]; history: History[]; labels: Label[]; availableLabels: Label[] }) {
   const [confirming, setConfirming] = useState(false)
   const { errors } = usePage<{ errors: Record<string, string> }>().props
   const form = useForm({ body: '' })
+  const labelForm = useForm({ label: '' })
+  const attachable = availableLabels.filter((l) => !labels.some((a) => a.id === l.id))
   return (
     <div>
       <Head title={issue.title} />
@@ -35,6 +40,43 @@ export default function Show({ project, issue, comments }: { project: Project; i
           </div>
         )}
       </div>
+      <section className="card" data-testid="issue-labels" aria-label="ラベル">
+        <h2>ラベル</h2>
+        <div>
+          {labels.length === 0 && <span className="muted">ラベルは付与されていません。</span>}
+          {labels.map((l) => (
+            <span key={l.id} data-testid="issue-label" data-id={l.id}>
+              <LabelChip label={l} />
+              <button type="button" className="link" aria-label={`ラベル「${l.name}」を解除`} data-testid="issue-label-remove"
+                onClick={() => router.delete(`/projects/${project.id}/issues/${issue.id}/labels/${l.id}`, { preserveScroll: true })}>解除</button>{' '}
+            </span>
+          ))}
+        </div>
+        {attachable.length > 0 ? (
+          <form className="row" onSubmit={(e) => { e.preventDefault(); if (labelForm.data.label) labelForm.post(`/projects/${project.id}/issues/${issue.id}/labels`, { preserveScroll: true, onSuccess: () => labelForm.reset() }) }}>
+            <label htmlFor="issue-label-select" style={{ margin: 0 }}>付与するラベル</label>
+            <select id="issue-label-select" data-testid="issue-label-select" style={{ width: 'auto' }} value={labelForm.data.label} onChange={(e) => labelForm.setData('label', e.target.value)}>
+              <option value="">選択してください</option>
+              {attachable.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+            <button type="submit" data-testid="issue-label-add">ラベルを付与</button>
+          </form>
+        ) : (
+          availableLabels.length === 0 && <p className="muted">プロジェクトにラベルがありません。<Link href={`/projects/${project.id}/labels`}>ラベル管理</Link>で作成できます。</p>
+        )}
+      </section>
+      <section className="card">
+        <h2>状態の変更履歴</h2>
+        <ul className="items" data-testid="status-history">
+          {history.map((h) => (
+            <li key={h.id} data-testid="status-history-item" style={{ display: 'block' }}>
+              <span className={`badge ${h.from}`}>{h.from}</span> → <span className={`badge ${h.to}`}>{h.to}</span>
+              <span className="muted"> ／ 変更者: {h.changedBy} ／ {h.changedAt}</span>
+            </li>
+          ))}
+        </ul>
+        {history.length === 0 && <p className="muted" data-testid="status-history-empty">状態の変更履歴はありません。</p>}
+      </section>
       <section className="card">
         <h2>コメント</h2>
         <ul className="items" data-testid="comment-list">

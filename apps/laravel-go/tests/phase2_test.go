@@ -69,10 +69,10 @@ func (s *Phase2Suite) TestAssigneeMustBeParticipant() {
 	s.Equal("Bob", *i.AssigneeName)
 	_, errs = services.CreateIssue(p.ID, alice.ID, "t", "", "Open", dave.ID)
 	s.Contains(errs, "assignee")
-	s.Contains(services.UpdateIssue(i, "t", "", "Open", dave.ID), "assignee")
+	s.Contains(services.UpdateIssue(i, alice.ID, "t", "", "Open", dave.ID), "assignee")
 	s.Equal(bob.ID, *services.GetIssue(p.ID, i.ID).AssigneeID, "failed validation leaves data unchanged")
 	before := services.GetIssue(p.ID, i.ID).UpdatedAt
-	s.False(services.UpdateIssue(i, "t", "", "Open", "").Any())
+	s.False(services.UpdateIssue(i, alice.ID, "t", "", "Open", "").Any())
 	after := services.GetIssue(p.ID, i.ID)
 	s.Nil(after.AssigneeID)
 	s.True(after.UpdatedAt.After(before), "assignee change updates updated_at")

@@ -25,3 +25,9 @@ Go 1.26.1（goravel/inertia が要求。go.modのtoolchain自動取得）、Iner
 - `form-error` は1ページに最大1要素（複数メッセージはその中のリスト）。
 - `empty-state` は空のプロジェクト一覧／Issue一覧に表示。`not-found` は404ページ。
 - 詳細ページの状態表示は `issue-detail-status`（`issue-status` は編集フォームの選択肢のみ）。
+
+## Phase 3 の設計判断
+- ラベル: `labels`（`UNIQUE (project_id, lower(name))`）と `issue_labels`（複合PK、FK CASCADE）。付与時にラベルとIssueが同一プロジェクトであることをサービス層で検証。色は固定パレットのキー（gray/red/orange/yellow/green/teal/blue/purple）を保存。
+- 状態履歴: `issue_status_histories`（`seq bigserial` を同時刻の並び順の副キーに使用）。Issue更新と同一トランザクションで、状態が実際に変わった場合のみ挿入。既存データへの遡及生成なし。
+- 通知: `notifications`（recipient/issue/comment、`read_at`）。コメント挿入と同一トランザクションで `INSERT ... SELECT`。担当者なし・投稿者=担当者は対象外。受信者は作成時点の担当者で固定。通知の取得・既読化は `recipient_id = 現在のユーザー` で絞り、他人のものは404。
+- 複合検索: `IssueFilter`（キーワード/状態/担当者/担当者なし/ラベル）をAND結合。「担当者なし」は担当者指定より優先。ページ移動は適用済み条件のみ引き継ぐ。

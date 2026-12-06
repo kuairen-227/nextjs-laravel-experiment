@@ -20,8 +20,12 @@ LEFT JOIN users au ON au.id = i.assignee_id`
 
 // IssueFilter narrows an issue listing.
 type IssueFilter struct {
-	Query string // keywords (space separated, AND), matched against title and description
-	Page  int
+	Query      string // keywords (space separated, AND), matched against title and description
+	Status     string // "", Open or Closed
+	AssigneeID string // a user id ("" = any)
+	Unassigned bool   // only issues without an assignee (takes precedence over AssigneeID)
+	LabelID    string // only issues carrying this label ("" = any)
+	Page       int
 }
 
 // likeEscape escapes LIKE metacharacters so symbols are searched literally.
@@ -39,6 +43,20 @@ func ListIssues(projectID string, f IssueFilter) (issues []models.Issue, total i
 		where += ` AND (i.title ILIKE ? ESCAPE '\' OR i.description ILIKE ? ESCAPE '\')`
 		pat := "%" + likeEscape(w) + "%"
 		args = append(args, pat, pat)
+	}
+	if f.Status == models.StatusOpen || f.Status == models.StatusClosed {
+		where += ` AND i.status = ?`
+		args = append(args, f.Status)
+	}
+	if f.Unassigned {
+		where += ` AND i.assignee_id IS NULL`
+	} else if f.AssigneeID != "" {
+		where += ` AND i.assignee_id = ?`
+		args = append(args, f.AssigneeID)
+	}
+	if f.LabelID != "" {
+		where += ` AND EXISTS (SELECT 1 FROM issue_labels il WHERE il.issue_id = i.id AND il.label_id = ?)`
+		args = append(args, f.LabelID)
 	}
 	var cnt []int
 	if err = store.DB.Select(&cnt, `SELECT count(*) FROM issues i`+where, args...); err != nil {
@@ -111,7 +129,8 @@ func sameAssignee(cur, next *string) bool {
 }
 
 // UpdateIssue updates fields; updated_at only moves when title/description/status/assignee changed.
-func UpdateIssue(issue *models.Issue, title, description, status, assignee string) support.Errors {
+// A status change and its history row are written in one transaction.
+func UpdateIssue(issue *models.Issue, userID, title, description, status, assignee string) support.Errors {
 	title, description, status, a, errs := validateIssue(issue.ProjectID, title, description, status, assignee)
 	if errs.Any() {
 		return errs
@@ -119,11 +138,34 @@ func UpdateIssue(issue *models.Issue, title, description, status, assignee strin
 	if title == issue.Title && description == issue.Description && status == issue.Status && sameAssignee(issue.AssigneeID, a) {
 		return errs
 	}
-	if _, err := store.DB.Update(`UPDATE issues SET title = ?, description = ?, status = ?, assignee_id = ?, updated_at = now() WHERE id = ? AND project_id = ?`,
-		title, description, status, a, issue.ID, issue.ProjectID); err != nil {
+	err := store.Transaction(func(tx store.Executor) error {
+		if _, err := tx.Update(`UPDATE issues SET title = ?, description = ?, status = ?, assignee_id = ?, updated_at = now() WHERE id = ? AND project_id = ?`,
+			title, description, status, a, issue.ID, issue.ProjectID); err != nil {
+			return err
+		}
+		if status != issue.Status {
+			return tx.Insert(`INSERT INTO issue_status_histories (id, issue_id, from_status, to_status, changed_by_id) VALUES (?, ?, ?, ?, ?)`,
+				support.NewID(), issue.ID, issue.Status, status, userID)
+		}
+		return nil
+	})
+	if err != nil {
 		errs.Add("form", "Issueを更新できませんでした。")
 	}
 	return errs
+}
+
+// ListStatusHistory returns an issue's status changes, newest first.
+func ListStatusHistory(issueID string) ([]models.StatusHistory, error) {
+	var hs []models.StatusHistory
+	err := store.DB.Select(&hs, `SELECT h.id, h.from_status, h.to_status, h.changed_by_id, u.name AS changer_name,
+  (m.user_id IS NULL) AS changer_former, h.changed_at
+FROM issue_status_histories h
+JOIN issues i ON i.id = h.issue_id
+JOIN users u ON u.id = h.changed_by_id
+LEFT JOIN project_memberships m ON m.project_id = i.project_id AND m.user_id = h.changed_by_id
+WHERE h.issue_id = ? ORDER BY h.changed_at DESC, h.seq DESC`, issueID)
+	return hs, err
 }
 
 // DeleteIssue removes an issue of the project (comments are removed by FK cascade).

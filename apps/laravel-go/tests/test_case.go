@@ -29,7 +29,7 @@ func ResetDB() {
 
 // Truncate empties all application tables (keeps schema).
 func Truncate() {
-	if err := store.DB.Insert(`TRUNCATE users, projects, project_memberships, issues RESTART IDENTITY CASCADE`); err != nil {
+	if err := store.DB.Insert(`TRUNCATE users, projects, project_memberships, issues, comments, labels, issue_labels, issue_status_histories, notifications RESTART IDENTITY CASCADE`); err != nil {
 		panic(err)
 	}
 }

@@ -32,7 +32,16 @@ func AddComment(issue *models.Issue, userID, body string) (*models.Comment, supp
 		return nil, errs
 	}
 	c := &models.Comment{ID: support.NewID(), IssueID: issue.ID, AuthorID: userID, Body: body}
-	if err := store.DB.Insert(`INSERT INTO comments (id, issue_id, author_id, body) VALUES (?, ?, ?, ?)`, c.ID, issue.ID, userID, body); err != nil {
+	err := store.Transaction(func(tx store.Executor) error {
+		if err := tx.Insert(`INSERT INTO comments (id, issue_id, author_id, body) VALUES (?, ?, ?, ?)`, c.ID, issue.ID, userID, body); err != nil {
+			return err
+		}
+		// Notify the current assignee (not the author, not when unassigned): one notification per comment.
+		return tx.Insert(`INSERT INTO notifications (id, recipient_id, kind, issue_id, comment_id)
+SELECT ?, i.assignee_id, 'comment', i.id, ? FROM issues i
+WHERE i.id = ? AND i.assignee_id IS NOT NULL AND i.assignee_id <> ?`, support.NewID(), c.ID, issue.ID, userID)
+	})
+	if err != nil {
 		errs.Add("form", "コメントを投稿できませんでした。")
 		return nil, errs
 	}

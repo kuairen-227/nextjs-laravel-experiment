@@ -22,6 +22,13 @@ async function newPage(browser) {
   const context = await browser.newContext({ baseURL: BASE_URL, locale: 'ja-JP' })
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
+  // Inertia renders after the page chunk loads; wait for the app to mount after every navigation.
+  const goto = page.goto.bind(page)
+  page.goto = async (...args) => {
+    const res = await goto(...args)
+    await page.waitForSelector('#app > *', { state: 'attached' })
+    return res
+  }
   return { context, page }
 }
 

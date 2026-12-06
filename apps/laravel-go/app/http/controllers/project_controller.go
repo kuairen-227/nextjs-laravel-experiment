@@ -55,14 +55,31 @@ func (c *ProjectController) Show(ctx http.Context) http.Response {
 	}
 	q := strings.TrimSpace(ctx.Request().Query("q", ""))
 	page, _ := strconv.Atoi(ctx.Request().Query("page", "1"))
-	issues, total, page, err := services.ListIssues(p.ID, services.IssueFilter{Query: q, Page: page})
+	filter := services.IssueFilter{
+		Query:      q,
+		Status:     ctx.Request().Query("status", ""),
+		AssigneeID: ctx.Request().Query("assignee", ""),
+		Unassigned: ctx.Request().Query("unassigned", "") == "1",
+		LabelID:    ctx.Request().Query("label", ""),
+		Page:       page,
+	}
+	issues, total, page, err := services.ListIssues(p.ID, filter)
 	if err != nil {
 		return NotFound(ctx)
 	}
+	ids := make([]string, 0, len(issues))
+	for i := range issues {
+		ids = append(ids, issues[i].ID)
+	}
+	labelsByIssue, _ := services.IssueLabels(ids)
 	items := make([]map[string]any, 0, len(issues))
 	for i := range issues {
-		items = append(items, issueDTO(&issues[i]))
+		dto := issueDTO(&issues[i])
+		dto["labels"] = labelDTOs(labelsByIssue[issues[i].ID])
+		items = append(items, dto)
 	}
+	members, _ := services.ListMembers(p.ID)
+	allLabels, _ := services.ListLabels(p.ID)
 	totalPages := (total + services.PageSize - 1) / services.PageSize
 	if totalPages < 1 {
 		totalPages = 1
@@ -71,6 +88,11 @@ func (c *ProjectController) Show(ctx http.Context) http.Response {
 		"project": projectDTO(p.Project),
 		"issues":  items,
 		"query":   q,
+		"filters": map[string]any{
+			"status": filter.Status, "assignee": filter.AssigneeID, "unassigned": filter.Unassigned, "label": filter.LabelID,
+		},
+		"members": memberOptions(members),
+		"labels":  labelDTOs(allLabels),
 		"pagination": map[string]any{
 			"page": page, "perPage": services.PageSize, "total": total, "totalPages": totalPages,
 		},

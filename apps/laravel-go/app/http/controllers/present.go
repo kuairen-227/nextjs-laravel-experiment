@@ -1,7 +1,10 @@
 package controllers
 
 import (
+	"strings"
+
 	"goravel/app/models"
+	"goravel/app/services"
 	"goravel/app/support"
 )
 
@@ -92,3 +95,53 @@ func memberOptions(ms []models.Member) []map[string]any {
 	}
 	return out
 }
+
+func labelDTO(l models.Label) map[string]any {
+	hex := ""
+	for _, p := range services.LabelPalette {
+		if p.Key == l.Color {
+			hex = p.Hex
+		}
+	}
+	return map[string]any{"id": l.ID, "name": l.Name, "color": l.Color, "hex": hex}
+}
+
+func labelDTOs(ls []models.Label) []map[string]any {
+	out := make([]map[string]any, 0, len(ls))
+	for _, l := range ls {
+		out = append(out, labelDTO(l))
+	}
+	return out
+}
+
+func paletteDTO() []map[string]any {
+	out := []map[string]any{}
+	for _, p := range services.LabelPalette {
+		out = append(out, map[string]any{"key": p.Key, "name": p.Name, "hex": p.Hex})
+	}
+	return out
+}
+
+func historyDTO(h *models.StatusHistory) map[string]any {
+	return map[string]any{
+		"id": h.ID, "from": h.FromStatus, "to": h.ToStatus,
+		"changedBy": displayName(h.ChangerName, h.ChangerFormer), "changedAt": support.FormatJST(h.ChangedAt),
+	}
+}
+
+func notificationDTO(n *models.Notification) map[string]any {
+	who := formerMember
+	if n.CommenterName != nil {
+		who = displayName(*n.CommenterName, n.CommenterFormer)
+	}
+	title := "アクセスできないIssue"
+	if n.CanOpen {
+		title = n.IssueTitle
+	}
+	return map[string]any{
+		"id": n.ID, "projectId": n.ProjectID, "issueId": n.IssueID, "issueTitle": title, "canOpen": n.CanOpen,
+		"commenter": who, "read": n.ReadAt != nil, "createdAt": support.FormatJST(n.CreatedAt),
+	}
+}
+
+var _ = strings.TrimSpace

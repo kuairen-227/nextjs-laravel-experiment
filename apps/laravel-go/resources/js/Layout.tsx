@@ -23,6 +23,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           {user ? (
             <>
               <Link href="/projects">プロジェクト一覧</Link>
+              <Link href="/notifications" data-testid="nav-notifications">通知</Link>
               <span className="who" data-testid="current-user">{user.name}</span>
               <button type="button" className="link" data-testid="logout-button" onClick={() => router.post('/logout')}>
                 ログアウト

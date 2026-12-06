@@ -120,15 +120,15 @@ func (s *Phase1Suite) TestIssueCrudAndScoping() {
 
 	// Reopen: Open -> Closed -> Open, updated_at moves only on real change.
 	before := i.UpdatedAt
-	s.False(services.UpdateIssue(i, "Title", "", "Open", "").Any())
+	s.False(services.UpdateIssue(i, alice.ID, "Title", "", "Open", "").Any())
 	s.Equal(before, services.GetIssue(p1.ID, i.ID).UpdatedAt, "no-op update keeps updated_at")
-	s.False(services.UpdateIssue(i, "Title", "", "Closed", "").Any())
+	s.False(services.UpdateIssue(i, alice.ID, "Title", "", "Closed", "").Any())
 	closed := services.GetIssue(p1.ID, i.ID)
 	s.Equal(models.StatusClosed, closed.Status)
 	s.True(closed.UpdatedAt.After(before))
-	s.False(services.UpdateIssue(closed, "Title", "", "Open", "").Any())
+	s.False(services.UpdateIssue(closed, alice.ID, "Title", "", "Open", "").Any())
 	s.Equal(models.StatusOpen, services.GetIssue(p1.ID, i.ID).Status)
-	s.Contains(services.UpdateIssue(closed, " ", "", "Open", ""), "title")
+	s.Contains(services.UpdateIssue(closed, alice.ID, " ", "", "Open", ""), "title")
 
 	s.NoError(services.DeleteIssue(p2.ID, i.ID))
 	s.NotNil(services.GetIssue(p1.ID, i.ID), "deleting through a different project is a no-op")

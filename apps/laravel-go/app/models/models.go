@@ -64,3 +64,38 @@ type Comment struct {
 	Body         string    `db:"body"`
 	CreatedAt    time.Time `db:"created_at"`
 }
+
+type Label struct {
+	ID        string `db:"id"`
+	ProjectID string `db:"project_id"`
+	Name      string `db:"name"`
+	Color     string `db:"color"`
+}
+
+// IssueLabel is a label attached to an issue (used when listing).
+type IssueLabel struct {
+	IssueID string `db:"issue_id"`
+	Label
+}
+
+type StatusHistory struct {
+	ID            string    `db:"id"`
+	FromStatus    string    `db:"from_status"`
+	ToStatus      string    `db:"to_status"`
+	ChangedByID   string    `db:"changed_by_id"`
+	ChangerName   string    `db:"changer_name"`
+	ChangerFormer bool      `db:"changer_former"`
+	ChangedAt     time.Time `db:"changed_at"`
+}
+
+type Notification struct {
+	ID              string     `db:"id"`
+	IssueID         string     `db:"issue_id"`
+	ProjectID       string     `db:"project_id"`
+	IssueTitle      string     `db:"issue_title"`
+	CommenterName   *string    `db:"commenter_name"`
+	CommenterFormer bool       `db:"commenter_former"`
+	CanOpen         bool       `db:"can_open"` // recipient still participates in the project
+	CreatedAt       time.Time  `db:"created_at"`
+	ReadAt          *time.Time `db:"read_at"`
+}
