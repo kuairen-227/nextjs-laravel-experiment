@@ -31,4 +31,5 @@ Laravel Go/RustはLaravel公式の各フレームワークを指します。Next
 - [共通仕様 v1.0](docs/spec/common-spec-v1.md)
 - [Phase別ブリーフ、seed、UIテスト契約](docs/spec/README.md)
 - [実験運用ルール](docs/spec/experiment-operations.md)
+- [実験管理表と比較実験プロトコル](docs/experiment/README.md)
 - [共通Playwright受け入れスイート](tests/acceptance/README.md)
