@@ -43,6 +43,12 @@ export async function openProject(page: Page, name: string) {
   await expect(page.getByRole("heading", { name })).toBeVisible();
 }
 
+export async function openMembers(page: Page) {
+  const entry = page.getByTestId("project-members-open");
+  if (await entry.isVisible().catch(() => false)) await entry.click();
+  await expect(page.getByTestId("member-list")).toBeVisible();
+}
+
 export async function openIssue(page: Page, title: string) {
   const item = page.getByTestId("issue-item").filter({ hasText: title });
   await expect(item).toBeVisible();
