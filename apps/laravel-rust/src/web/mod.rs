@@ -18,9 +18,11 @@ use sqlx::PgPool;
 use tower_http::services::ServeDir;
 
 pub mod auth;
+pub mod comments;
 pub mod common;
 pub mod error;
 pub mod issues;
+pub mod members;
 pub mod projects;
 pub mod session;
 pub mod validate;
@@ -84,13 +86,25 @@ pub fn router(state: AppState) -> AxumRouter {
             "/projects/{pid}/issues/new",
             get(issues::new_form).post(issues::create),
         )
+        // POST on the issue URL adds a comment (keeps the URL stable when the
+        // comment form is re-rendered with validation errors).
         .route(
             "/projects/{pid}/issues/{iid}",
-            get(issues::show).delete(issues::destroy),
+            get(issues::show)
+                .delete(issues::destroy)
+                .post(comments::create),
         )
         .route(
             "/projects/{pid}/issues/{iid}/edit",
             get(issues::edit_form).post(issues::update),
+        )
+        .route(
+            "/projects/{pid}/members",
+            get(members::index).post(members::add),
+        )
+        .route(
+            "/projects/{pid}/members/{uid}",
+            axum::routing::delete(members::remove),
         )
         .nest_service("/assets", ServeDir::new(format!("{dist}/assets")))
         .fallback(common::not_found_fallback)

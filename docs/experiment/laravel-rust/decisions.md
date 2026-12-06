@@ -57,6 +57,16 @@ Inertia + React 対応: **`axum-inertia`（crates.io、axum 0.8 対応）が使�
 - 日時は `timestamptz`（UTC 保存）。JST 文字列 `YYYY-MM-DD HH:mm` はサーバー側（chrono）で整形して props に載せる。
 - 文字数は trim 後の Unicode 文字数（`chars().count()`）。
 
+### Phase 2 の設計判断
+- **メンバー管理画面** `/projects/{id}/members`: 参加者全員が一覧を閲覧可能（読み取り専用）、追加・削除の UI はオーナーのみ。一般メンバーが API を直接叩いた場合は 403（`Forbidden`）で何も変更しない。メール照合は小文字化、未登録・重複・形式不正はフォームエラー。オーナー行には削除ボタンを出さず、サーバー側でも拒否。
+- メンバー削除は 1 トランザクションで「担当 Issue の `assignee_id` を NULL にして `updated_at` を更新（担当者の変更として扱う）→ membership 削除」。Issue・コメントの作成者 FK は `users` なので作成物は残り、現参加者でなければ画面に「元メンバー」と表示。
+- **担当者**: `issues.assignee_id`（users への FK）。作成・更新時に「当該プロジェクトの現参加者（オーナー含む）」であることをサーバーで検証。担当者の変更は Issue 更新（`updated_at` 更新）に含める。変更がない保存では `updated_at` を動かさない。
+- **コメント**: 同一 Issue URL への POST で作成（フォーム再描画時も URL が変わらないようにするため）。昇順（投稿日時、`seq`）で表示。コメントは `issues.updated_at` を更新しない。コメント作成は Issue が属するプロジェクトの参加者のみ（それ以外は 404）。
+- **検索**: `ILIKE`、空白区切り語を AND（各語はタイトルまたは説明に含まれる）、`\ % _` をエスケープしてリテラル扱い、バインドパラメータのみ使用（SQL 組み立てへの入力混入なし）。1 ページ 20 件、`page` は 1〜最終ページに丸める（不正値は 1）。URL は `?q=…&page=n`。
+- **ページネーション UI**: `issue-page-previous`/`issue-page-next` は常に表示し、移動不可のとき `disabled`。
+- Inertia の GET（検索・ページ移動）は `preserveState: true` で入力中の値を保持する。
+- 空の `member-list`/`comment-list`/`issue-list` 等のコンテナが非表示と判定されないよう、空のときはプレースホルダー行（コメント）または `empty-state`（Issue/プロジェクト一覧）を出す。
+
 ### fixture
 - `fixtures/seed-data.json` は `docs/spec/seed-data.json` の逐語コピー（`include_str!`）。`phase1` / `phase2` キーを使い、Phase 3 は Phase 2 の fixture（過去履歴は遡及生成しない）。
 - fixture に日時は無いため決定的に付与: Issue の `created_at = updated_at = 2026-01-02 00:00Z + (プロジェクト内の位置)分`（最後の Issue が最新）。

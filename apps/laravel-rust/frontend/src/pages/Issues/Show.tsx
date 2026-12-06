@@ -1,24 +1,40 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react'
 import type { FormEvent } from 'react'
+import AssigneeSelect from '../../components/AssigneeSelect'
 import ConfirmDelete from '../../components/ConfirmDelete'
 import FormError from '../../components/FormError'
-import type { IssueItem, ProjectInfo } from '../../types'
+import type { CommentItem, IssueItem, Participant, ProjectInfo } from '../../types'
 
 type Props = {
   project: ProjectInfo
   issue: IssueItem
   editing: boolean
-  values: { title: string; description: string; status: string }
+  participants: Participant[]
+  comments: CommentItem[]
+  comment_value: string
+  values: { title: string; description: string; status: string; assignee_id: string }
 }
 
-export default function Show({ project, issue, editing, values }: Props) {
+export default function Show({ project, issue, editing, participants, comments, comment_value, values }: Props) {
   const page = usePage()
   const form = useForm({ ...values })
+  const commentForm = useForm({ body: comment_value })
   const base = `/projects/${project.id}/issues/${issue.id}`
 
   function submit(e: FormEvent) {
     e.preventDefault()
     form.post(page.url)
+  }
+
+  function submitComment(e: FormEvent) {
+    e.preventDefault()
+    const submitted = commentForm.data.body
+    // keep the form mounted, and only clear what was submitted (not newer input)
+    commentForm.post(base, {
+      preserveState: true,
+      preserveScroll: true,
+      onSuccess: () => commentForm.setData((d) => (d.body === submitted ? { ...d, body: '' } : d)),
+    })
   }
 
   return (
@@ -63,6 +79,11 @@ export default function Show({ project, issue, editing, values }: Props) {
                 <option value="Closed">Closed</option>
               </select>
             </label>
+            <AssigneeSelect
+              participants={participants}
+              value={form.data.assignee_id}
+              onChange={(v) => form.setData('assignee_id', v)}
+            />
             <div className="actions">
               <button type="submit" data-testid="issue-save" disabled={form.processing}>
                 保存
@@ -79,6 +100,8 @@ export default function Show({ project, issue, editing, values }: Props) {
             <dd>
               <span className={`badge status-${issue.status.toLowerCase()}`}>{issue.status}</span>
             </dd>
+            <dt>担当者</dt>
+            <dd data-testid="issue-assignee-name">{issue.assignee_name ?? '未割当'}</dd>
             <dt>作成者</dt>
             <dd>{issue.author_name ?? '元メンバー'}</dd>
             <dt>作成日時</dt>
@@ -99,6 +122,36 @@ export default function Show({ project, issue, editing, values }: Props) {
               onConfirm={() => router.delete(base)}
             />
           </div>
+
+          <h2>コメント</h2>
+          <ul data-testid="comment-list" className="list">
+            {comments.length === 0 && <li className="muted">コメントはまだありません。</li>}
+            {comments.map((c) => (
+              <li key={c.id} data-testid="comment-item" data-id={c.id}>
+                <strong>{c.author_name ?? '元メンバー'}</strong>
+                <span className="muted">{c.created_at}</span>
+                <p className="description">{c.body}</p>
+              </li>
+            ))}
+          </ul>
+          <FormError />
+          <form onSubmit={submitComment} noValidate className="form">
+            <label>
+              コメントを書く
+              <textarea
+                name="body"
+                rows={4}
+                data-testid="comment-body"
+                value={commentForm.data.body}
+                onChange={(e) => commentForm.setData('body', e.target.value)}
+              />
+            </label>
+            <div className="actions">
+              <button type="submit" data-testid="comment-submit" disabled={commentForm.processing}>
+                コメントを投稿
+              </button>
+            </div>
+          </form>
         </>
       )}
     </section>

@@ -156,9 +156,22 @@ pub async fn create(req: Req, Json(input): Json<ProjectIn>) -> Res {
     Ok(redirect(&format!("/projects/{id}")))
 }
 
-pub async fn show(req: Req, Path(pid): Path<String>) -> Res {
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct ListQuery {
+    q: String,
+    page: String,
+}
+
+pub async fn show(
+    req: Req,
+    Path(pid): Path<String>,
+    axum::extract::Query(query): axum::extract::Query<ListQuery>,
+) -> Res {
     let (req, user, project) = project_or_404(req, &pid).await?;
-    let issue_list = issues::list_for_project(&req.st.pool, &project.id).await?;
+    let q = query.q.trim().to_string();
+    let page = query.page.trim().parse::<i64>().unwrap_or(1);
+    let (issue_list, pagination) = issues::search(&req.st.pool, &project.id, &q, page).await?;
     Ok(req.render(
         "Projects/Show",
         json!({
@@ -166,6 +179,8 @@ pub async fn show(req: Req, Path(pid): Path<String>) -> Res {
             "can_manage": project.is_owner(),
             "me": user.id,
             "issues": issue_list,
+            "pagination": pagination,
+            "q": q,
         }),
     ))
 }

@@ -15,7 +15,7 @@ const SEED: &str = include_str!("../fixtures/seed-data.json");
 
 pub async fn truncate_all(pool: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "TRUNCATE TABLE sessions, project_memberships, issues, projects, users RESTART IDENTITY CASCADE",
+        "TRUNCATE TABLE comments, sessions, project_memberships, issues, projects, users RESTART IDENTITY CASCADE",
     )
     .execute(pool)
     .await?;
@@ -71,13 +71,14 @@ pub async fn load(pool: &PgPool, phase: u8) -> Result<(), Box<dyn std::error::Er
         for (ii, i) in p["issues"].as_array().ok_or("issues")?.iter().enumerate() {
             let at = base_time() + Duration::days(1) + Duration::minutes(ii as i64 + 1);
             let created_by = i["createdBy"].as_str().unwrap_or(owner);
-            sqlx::query("INSERT INTO issues (id, project_id, title, description, status, created_by, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$7)")
+            sqlx::query("INSERT INTO issues (id, project_id, title, description, status, created_by, assignee_id, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)")
                 .bind(i["id"].as_str())
                 .bind(pid)
                 .bind(i["title"].as_str())
                 .bind(i["description"].as_str())
                 .bind(i["status"].as_str())
                 .bind(created_by)
+                .bind(i["assignee"].as_str())
                 .bind(at)
                 .execute(&mut *tx)
                 .await?;

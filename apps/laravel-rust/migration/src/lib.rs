@@ -3,6 +3,7 @@
 pub use sea_orm_migration::prelude::*;
 
 mod m20261206_000001_phase1;
+mod m20261206_000002_phase2;
 
 pub struct Migrator;
 
@@ -11,6 +12,7 @@ impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         vec![
             Box::new(m20261206_000001_phase1::Migration),
+            Box::new(m20261206_000002_phase2::Migration),
             // inject-above (do not remove this comment)
         ]
     }

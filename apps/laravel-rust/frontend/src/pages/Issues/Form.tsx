@@ -1,14 +1,16 @@
 import { Link, useForm, usePage } from '@inertiajs/react'
 import type { FormEvent } from 'react'
+import AssigneeSelect from '../../components/AssigneeSelect'
 import FormError from '../../components/FormError'
-import type { ProjectInfo } from '../../types'
+import type { Participant, ProjectInfo } from '../../types'
 
 type Props = {
   project: ProjectInfo
-  values: { title: string; description: string; status: string }
+  participants: Participant[]
+  values: { title: string; description: string; status: string; assignee_id: string }
 }
 
-export default function IssueForm({ project, values }: Props) {
+export default function IssueForm({ project, participants, values }: Props) {
   const page = usePage()
   const form = useForm({ ...values })
   function submit(e: FormEvent) {
@@ -52,6 +54,11 @@ export default function IssueForm({ project, values }: Props) {
             <option value="Closed">Closed</option>
           </select>
         </label>
+        <AssigneeSelect
+          participants={participants}
+          value={form.data.assignee_id}
+          onChange={(v) => form.setData('assignee_id', v)}
+        />
         <div className="actions">
           <button type="submit" data-testid="issue-save" disabled={form.processing}>
             保存

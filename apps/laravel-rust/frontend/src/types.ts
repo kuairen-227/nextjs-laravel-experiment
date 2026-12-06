@@ -21,8 +21,16 @@ export type IssueItem = {
   description: string | null
   status: 'Open' | 'Closed'
   author_name: string | null
+  assignee_id: string | null
+  assignee_name: string | null
   created_at: string
   updated_at: string
 }
 
 export const roleLabel = (role: string) => (role === 'owner' ? 'オーナー' : 'メンバー')
+
+export type Participant = { id: string; name: string; role: 'owner' | 'member' }
+
+export type CommentItem = { id: string; author_name: string | null; body: string; created_at: string }
+
+export type Pagination = { page: number; per_page: number; total: number; total_pages: number }
