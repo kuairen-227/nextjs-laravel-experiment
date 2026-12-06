@@ -31,3 +31,4 @@ Phase 2の受け入れが終わったDBを使い、Phase 3のスキーマ変更�
 移行前後で、Phase 2までに存在するユーザー、プロジェクト、メンバーシップ、Issue、担当者、コメントとその関連が保持されることを確認する。Phase 3で追加されるラベル・履歴・通知機能の保存領域が利用可能であることも確認する。既存Issueには状態履歴を遡及生成しない。確認方法と結果、対象コミット、エラーや修正を記録する。各実装のコマンドやDB操作方法はその構成固有の手順とする。
 
 Run 1 の最終報告: [final-report.md](run1/final-report.md)、保守性レビュー: [maintainability-review.md](run1/maintainability-review.md)
+子セッションの振り返りと考察（定性的な補足）: [reflections.md](run1/reflections.md)
