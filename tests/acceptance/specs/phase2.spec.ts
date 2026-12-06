@@ -164,7 +164,14 @@ test("Phase 2: non-members cannot be assigned; comment does not reorder issues",
 
   const issueItems = page.getByTestId("issue-item");
   await expect(issueItems.first()).toContainText(second);
-  const orderBefore = await issueItems.evaluateAll((items) => items.map((item) => item.getAttribute("data-id")));
+  await openIssue(page, first);
+  await page.getByTestId("issue-edit").click();
+  await page.getByTestId("issue-description").fill("edited later so it sorts first");
+  await page.getByTestId("issue-save").click();
+  await expect(page.getByTestId("issue-detail")).toContainText("edited later so it sorts first");
+  await page.goto(projectUrl);
+  await expect(page.getByTestId("issue-item").first()).toContainText(first);
+  const orderBefore = await page.getByTestId("issue-item").evaluateAll((items) => items.map((item) => item.getAttribute("data-id")));
   await openIssue(page, second);
   await page.getByTestId("comment-body").fill("comment must not reorder this issue");
   await page.getByTestId("comment-submit").click();
@@ -173,4 +180,12 @@ test("Phase 2: non-members cannot be assigned; comment does not reorder issues",
   await expect(page.getByTestId("project-detail")).toBeVisible();
   const orderAfter = await page.getByTestId("issue-item").evaluateAll((items) => items.map((item) => item.getAttribute("data-id")));
   expect(orderAfter).toEqual(orderBefore);
+
+  await page.getByTestId("issue-search").fill(first);
+  await page.getByTestId("issue-search-submit").click();
+  await expect(page.getByTestId("issue-item")).toHaveCount(1);
+  await expect(page.getByTestId("issue-list")).toContainText(first);
+  await page.getByTestId("issue-search").fill("");
+  await page.getByTestId("issue-search-submit").click();
+  await expect(page.getByTestId("issue-item")).toHaveCount(2);
 });
