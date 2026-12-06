@@ -12,8 +12,10 @@ async function saveIfFormIsOpen(page) {
 async function selectPaletteColor(page) {
   const color = page.getByTestId("label-color");
   if (await color.evaluate((element) => element.tagName.toLowerCase()) === "select") {
-    const choice = color.locator("option").filter({ hasNot: color.locator("option:disabled") }).nth(1);
-    const value = await choice.getAttribute("value");
+    const value = await color.locator("option").evaluateAll((options) => {
+      const option = options.find((item) => !item.disabled && /^#[0-9a-f]{6}$/i.test(item.value));
+      return option?.value ?? null;
+    });
     expect(value).toMatch(/^#[0-9a-f]{6}$/i);
     await color.selectOption(value ?? "");
     return value;
@@ -116,6 +118,8 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   const readNotification = page.getByTestId("notification-item").filter({ hasText: "Phase 3 notification test" });
   await expectRead(readNotification);
 
+  await page.goto("/");
+  await expect(page.getByTestId("project-list")).toBeVisible();
   await openProject(page, "Issue Tracker開発");
   const ownComment = "Bob self-comment does not notify";
   await openIssue(page, issueTitle);
@@ -150,7 +154,7 @@ test("Phase 3: labels, history, notifications, and exact combined filters", asyn
   await expect(page.getByTestId("notification-item")).toHaveCount(0);
 
   await openProject(page, "Issue Tracker開発");
-  await choose(page, "filter-status", "Closed");
+  await choose(page, "filter-status", "Open");
   await choose(page, "filter-assignee", "Bob");
   await choose(page, "filter-label", labelName);
   await page.getByTestId("filter-apply").click();
