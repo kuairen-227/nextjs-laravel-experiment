@@ -62,7 +62,9 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
   await page.getByTestId("issue-description").fill("Work remains after membership removal");
   await choose(page, "issue-assignee", "Charlie");
   await page.getByTestId("issue-save").click();
-  await expect(page.getByTestId("issue-list")).toContainText(formerMemberIssue);
+  await expectIssueSaved(page, formerMemberIssue);
+  await page.goto(projectUrl);
+  await expect(page.getByTestId("project-detail")).toBeVisible();
   await openIssue(page, formerMemberIssue);
   await page.getByTestId("comment-body").fill("Charlieの作成コメント");
   await page.getByTestId("comment-submit").click();
@@ -77,7 +79,9 @@ test("Phase 2: search, pagination, membership, assignment, comments, and isolati
   await page.getByTestId("issue-description").fill("Assignment and comment acceptance");
   await choose(page, "issue-assignee", "Charlie");
   await page.getByTestId("issue-save").click();
-  await expect(page.getByTestId("issue-list")).toContainText(title);
+  await expectIssueSaved(page, title);
+  await page.goto(projectUrl);
+  await expect(page.getByTestId("project-detail")).toBeVisible();
   await openIssue(page, title);
   const issueUrl = page.url();
   await page.getByTestId("comment-body").fill("Aliceのコメント");
@@ -159,7 +163,9 @@ test("Phase 2: non-members cannot be assigned; comment does not reorder issues",
       await expect(page.getByRole("option", { name: "Dave" })).toHaveCount(0);
     }
     await page.getByTestId("issue-save").click();
-    await expect(page.getByTestId("issue-list")).toContainText(title);
+    await expectIssueSaved(page, title);
+    await page.goto(projectUrl);
+    await expect(page.getByTestId("project-detail")).toBeVisible();
   }
 
   const issueItems = page.getByTestId("issue-item");
