@@ -88,6 +88,7 @@ export default function Show({ project, role, issues, total, page, lastPage, fil
                 </div>
 
                 <form
+                    noValidate
                     role="search"
                     aria-label="Issue検索"
                     className="mb-3 flex gap-2"
@@ -111,6 +112,7 @@ export default function Show({ project, role, issues, total, page, lastPage, fil
                 </form>
 
                 <form
+                    noValidate
                     aria-label="絞り込み"
                     className="mb-3 grid grid-cols-2 gap-2 rounded border p-3"
                     onSubmit={(e) => {

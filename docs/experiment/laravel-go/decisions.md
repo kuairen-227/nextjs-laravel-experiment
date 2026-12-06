@@ -63,3 +63,8 @@
 - **複合検索**: クエリ文字列 `q, status, assignee, unassigned, label, page` をAND結合（`models.SearchIssues`）。Phase 2の簡易検索フォーム（`issue-search`）と、Phase 3の絞り込みフォーム（`filter-*`）を同じ画面に併置し、ページ移動リンクは全条件を引き継ぐ。`filter-clear` はキーワードを含む全条件を解除。
 - **ラベル管理画面**: プロジェクト参加者なら誰でも作成・削除でき（仕様に権限制限の記載なし）、削除は確認なし。
 - **変更範囲（拡張時の影響）**: 既存ハンドラーの変更は `issues.Update`（履歴作成）、`issues.Show`（履歴・ラベルprops）、`comments.Store`（通知）、`projects.Show`（フィルタ・ラベル）、`models.SearchIssues`（条件追加）と、各画面コンポーネントの追記。Phase 1・2のテストは無修正で通過。
+
+## 初回評価後の修正（再評価1回目）
+
+- **フォームの検証（P1-2）**: 全フォームに `noValidate` を付与し、ブラウザー標準のHTML検証（`type=email`等）に頼らず、サーバー側の検証エラーを `form-error` に表示する。対象: 登録、ログイン、プロジェクト、Issue、メンバー追加、ラベル作成、コメント、検索・絞り込み。
+- **ログアウト後の戻る操作（P1-7）**: Inertia公式の履歴暗号化を採用。`inertia.Middleware{EncryptHistory: true}` を全ページに適用し、ログアウトハンドラーで `inertia.ClearHistory(r)` を呼んで鍵を破棄する。戻る操作で保存済みページを復号できなくなり、サーバーへ再取得してログインへ誘導される。独自のキャッシュ制御より、フレームワーク標準の仕組みを選んだ。

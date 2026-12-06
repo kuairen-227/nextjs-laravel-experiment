@@ -59,7 +59,7 @@ export default function Index({ project, labels, colors }: Props) {
                     </li>
                 ))}
             </ul>
-            <form onSubmit={submit} className="flex max-w-md flex-col gap-3">
+            <form noValidate onSubmit={submit} className="flex max-w-md flex-col gap-3">
                 <h2 className="text-lg font-bold">ラベルを作成</h2>
                 <FormError errors={form.errors} />
                 <label>

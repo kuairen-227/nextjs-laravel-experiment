@@ -53,5 +53,7 @@ func DestroySession(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	inertia.ClearHistory(r)
+
 	return web.RedirectRoute("home")
 }
