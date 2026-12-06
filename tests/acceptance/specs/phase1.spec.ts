@@ -108,6 +108,7 @@ test("Phase 1: login failures, normalized email, and invalid required values", a
   await page.getByTestId("register-password").fill(password);
   await page.getByTestId("register-submit").click();
   await expect(page.getByTestId("project-list")).toBeVisible();
+  await expect(page.getByTestId("empty-state")).toBeVisible();
 
   await signOut(page);
   await signIn(page, email.trim().toUpperCase());
