@@ -13,7 +13,7 @@ import type { Label, Project } from "@/lib/types";
 // 全構成共通の固定パレット（バックエンドと同一の値）
 const PALETTE: { value: string; name: string }[] = [
   { value: "#d73a4a", name: "赤" },
-  { value: "#e99695", name: "ピンク" },
+  { value: "#e99695", name: "桃" },
   { value: "#fbca04", name: "黄" },
   { value: "#0e8a16", name: "緑" },
   { value: "#1d76db", name: "青" },
