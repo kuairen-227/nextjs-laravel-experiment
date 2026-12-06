@@ -53,6 +53,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       <header className="nav">
         <strong>Issue Tracker</strong>
         <Link href="/projects">プロジェクト一覧</Link>
+        <Link href="/notifications" data-testid="nav-notifications">通知</Link>
         <span className="spacer" />
         <span data-testid="current-user">{user.name}</span>
         <button type="button" className="secondary" data-testid="logout-button" onClick={logout} disabled={loggingOut}>

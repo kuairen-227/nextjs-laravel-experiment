@@ -10,7 +10,8 @@ import { Loading } from "@/components/Loading";
 import { NotFound } from "@/components/NotFound";
 import { api, ApiError, useApi } from "@/lib/api";
 import { formatJst } from "@/lib/format";
-import type { Comment, Issue, Member, Project } from "@/lib/types";
+import { LabelChip } from "@/components/LabelChips";
+import type { Comment, Issue, Label, Member, Project, StatusHistory } from "@/lib/types";
 
 export default function IssuePage() {
   const { pid, iid } = useParams<{ pid: string; iid: string }>();
@@ -19,13 +20,41 @@ export default function IssuePage() {
   const members = useApi<Member[]>(`/api/projects/${pid}/members`);
   const issue = useApi<Issue>(`/api/projects/${pid}/issues/${iid}`);
   const comments = useApi<Comment[]>(`/api/projects/${pid}/issues/${iid}/comments`);
+  const labels = useApi<Label[]>(`/api/projects/${pid}/labels`);
+  const history = useApi<StatusHistory[]>(`/api/projects/${pid}/issues/${iid}/status-history`);
   const [editing, setEditing] = useState(false);
+  const [labelChoice, setLabelChoice] = useState("");
+  const [labelError, setLabelError] = useState<string | null>(null);
 
   if (project.error?.status === 404 || issue.error?.status === 404) return <NotFound />;
   const err = project.error ?? issue.error;
   if (err) return <FormError message={err.message} />;
   if (!project.data || !issue.data) return <Loading />;
   const i = issue.data;
+  const attachedIds = new Set(i.labels.map((l) => l.id));
+  const available = (labels.data ?? []).filter((l) => !attachedIds.has(l.id));
+
+  async function attach() {
+    if (!labelChoice) return;
+    setLabelError(null);
+    try {
+      await api(`/api/projects/${pid}/issues/${iid}/labels`, { method: "POST", body: { labelId: labelChoice } });
+      setLabelChoice("");
+      await issue.reload();
+    } catch (e) {
+      setLabelError(e instanceof ApiError ? e.message : "付与できませんでした。");
+    }
+  }
+
+  async function detach(lid: string) {
+    setLabelError(null);
+    try {
+      await api(`/api/projects/${pid}/issues/${iid}/labels/${lid}`, { method: "DELETE" });
+      await issue.reload();
+    } catch (e) {
+      setLabelError(e instanceof ApiError ? e.message : "解除できませんでした。");
+    }
+  }
 
   return (
     <>
@@ -41,7 +70,7 @@ export default function IssuePage() {
           onSubmit={async (v) => {
             await api(`/api/projects/${pid}/issues/${iid}`, { method: "PUT", body: v });
             setEditing(false);
-            await issue.reload();
+            await Promise.all([issue.reload(), history.reload()]);
           }}
         />
       ) : (
@@ -72,6 +101,55 @@ export default function IssuePage() {
           </div>
         </div>
       )}
+
+      <section aria-labelledby="labels-heading" className="card">
+        <h2 id="labels-heading" style={{ marginTop: 0 }}>ラベル</h2>
+        <FormError message={labelError} />
+        <div className="row" style={{ marginBottom: 8 }}>
+          <span data-testid="issue-labels" className="row" style={{ display: "inline-flex", gap: 4 }}>
+            {i.labels.map((l) => (
+              <span key={l.id} className="row" style={{ gap: 2 }}>
+                <LabelChip label={l} />
+                <button type="button" className="secondary" data-testid="issue-label-remove" aria-label={`ラベル「${l.name}」を解除`} onClick={() => detach(l.id)} style={{ padding: "0 6px" }}>
+                  ×
+                </button>
+              </span>
+            ))}
+          </span>
+          {i.labels.length === 0 && <span className="muted">ラベルは付いていません。</span>}
+        </div>
+        <div className="row">
+          <label htmlFor="issue-label-select" className="muted">ラベルを付与</label>
+          <select id="issue-label-select" data-testid="issue-label-select" value={labelChoice} onChange={(e) => setLabelChoice(e.target.value)}>
+            <option value="">選択してください</option>
+            {available.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" data-testid="issue-label-add" onClick={attach} disabled={!labelChoice}>
+            付与
+          </button>
+          <Link href={`/projects/${pid}/labels`}>ラベル管理</Link>
+        </div>
+      </section>
+
+      <section aria-labelledby="history-heading">
+        <h2 id="history-heading">状態変更履歴</h2>
+        <div data-testid="status-history" className="card">
+          {history.data && history.data.length === 0 && <p className="muted">状態の変更履歴はありません。</p>}
+          {history.data && history.data.length > 0 && (
+            <ul className="plain history">
+              {history.data.map((h) => (
+                <li key={h.id} data-testid="status-history-item" data-id={h.id} style={{ border: "none", borderRadius: 0, background: "transparent", padding: "4px 0" }}>
+                  <span data-testid="status-history-change">{h.from} → {h.to}</span> ／ 変更者: {h.changedBy.name}{h.changedBy.former ? "（元メンバー）" : ""} ／ {formatJst(h.changedAt)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <section aria-labelledby="comments-heading">
         <h2 id="comments-heading">コメント</h2>

@@ -56,6 +56,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/projects/{pid}/issues/{iid}/comments", s.requireAuth(s.handleListComments))
 	mux.HandleFunc("POST /api/projects/{pid}/issues/{iid}/comments", s.requireAuth(s.handleCreateComment))
 
+	// ラベル・状態履歴（Phase 3）
+	mux.HandleFunc("GET /api/label-palette", s.requireAuth(s.handleLabelPalette))
+	mux.HandleFunc("GET /api/projects/{pid}/labels", s.requireAuth(s.handleListLabels))
+	mux.HandleFunc("POST /api/projects/{pid}/labels", s.requireAuth(s.handleCreateLabel))
+	mux.HandleFunc("DELETE /api/projects/{pid}/labels/{lid}", s.requireAuth(s.handleDeleteLabel))
+	mux.HandleFunc("POST /api/projects/{pid}/issues/{iid}/labels", s.requireAuth(s.handleAttachLabel))
+	mux.HandleFunc("DELETE /api/projects/{pid}/issues/{iid}/labels/{lid}", s.requireAuth(s.handleDetachLabel))
+	mux.HandleFunc("GET /api/projects/{pid}/issues/{iid}/status-history", s.requireAuth(s.handleStatusHistory))
+
+	// 通知（Phase 3）
+	mux.HandleFunc("GET /api/notifications", s.requireAuth(s.handleListNotifications))
+	mux.HandleFunc("POST /api/notifications/{nid}/read", s.requireAuth(s.handleReadNotification))
+
 	// Issue
 	mux.HandleFunc("GET /api/projects/{pid}/issues", s.requireAuth(s.handleListIssues))
 	mux.HandleFunc("POST /api/projects/{pid}/issues", s.requireAuth(s.handleCreateIssue))

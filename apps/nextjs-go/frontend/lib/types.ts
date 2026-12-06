@@ -20,6 +20,7 @@ export type Issue = {
   status: "Open" | "Closed";
   createdBy: Person;
   assignee: { id: string; name: string } | null;
+  labels: Label[];
   createdAt: string;
   updatedAt: string;
 };
@@ -36,3 +37,21 @@ export type IssuePage = {
 export type Member = { id: string; name: string; email: string; role: "Owner" | "Member"; joinedAt: string };
 
 export type Comment = { id: string; body: string; author: Person; createdAt: string };
+
+export type Label = { id: string; name: string; color: string };
+
+export type StatusHistory = { id: string; from: "Open" | "Closed"; to: "Open" | "Closed"; changedBy: Person; changedAt: string };
+
+export type Notification = {
+  id: string;
+  kind: string;
+  createdAt: string;
+  readAt: string | null;
+  accessible: boolean;
+  projectId: string | null;
+  projectName: string | null;
+  issueId: string | null;
+  issueTitle: string | null;
+  commentBy: string | null;
+  commentExcerpt: string | null;
+};

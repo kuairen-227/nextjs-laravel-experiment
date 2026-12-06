@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -33,6 +34,7 @@ type issueJSON struct {
 	Status      string        `json:"status"`
 	CreatedBy   personJSON    `json:"createdBy"`
 	Assignee    *assigneeJSON `json:"assignee"`
+	Labels      []labelJSON   `json:"labels"`
 	CreatedAt   string        `json:"createdAt"`
 	UpdatedAt   string        `json:"updatedAt"`
 }
@@ -42,6 +44,8 @@ const issueSelect = `
 	SELECT i.id, i.project_id, i.title, i.description, i.status,
 	       i.created_by, cu.name, (cm.user_id IS NULL),
 	       i.assignee_id, au.name,
+	       COALESCE((SELECT json_agg(json_build_object('id', l.id, 'name', l.name, 'color', l.color) ORDER BY lower(l.name), l.id)
+	                 FROM issue_labels il JOIN labels l ON l.id = il.label_id WHERE il.issue_id = i.id), '[]'::json),
 	       i.created_at, i.updated_at
 	FROM issues i
 	JOIN users cu ON cu.id = i.created_by
@@ -53,8 +57,17 @@ func scanIssue(row pgx.Row) (issueJSON, error) {
 	var it issueJSON
 	var c, u time.Time
 	var aid, aname *string
+	var labelsRaw []byte
 	err := row.Scan(&it.ID, &it.ProjectID, &it.Title, &it.Description, &it.Status,
-		&it.CreatedBy.ID, &it.CreatedBy.Name, &it.CreatedBy.Former, &aid, &aname, &c, &u)
+		&it.CreatedBy.ID, &it.CreatedBy.Name, &it.CreatedBy.Former, &aid, &aname, &labelsRaw, &c, &u)
+	if err == nil {
+		if jerr := json.Unmarshal(labelsRaw, &it.Labels); jerr != nil {
+			err = jerr
+		}
+	}
+	if it.Labels == nil {
+		it.Labels = []labelJSON{}
+	}
 	if aid != nil && aname != nil {
 		it.Assignee = &assigneeJSON{ID: *aid, Name: *aname}
 	}
@@ -100,6 +113,28 @@ func (s *Server) handleListIssues(w http.ResponseWriter, r *http.Request) {
 		args = append(args, "%"+likeEscape(term)+"%")
 		n := len(args)
 		where = append(where, fmt.Sprintf("(i.title ILIKE $%d OR i.description ILIKE $%d)", n, n))
+	}
+	// Phase 3 の複合検索: 指定された条件は AND で結合する。
+	if st := q.Get("status"); st != "" {
+		if st != "Open" && st != "Closed" {
+			writeValidation(w, FieldErrors{"status": "状態が正しくありません。"})
+			return
+		}
+		args = append(args, st)
+		where = append(where, fmt.Sprintf("i.status = $%d", len(args)))
+	}
+	if a := strings.TrimSpace(q.Get("assignee")); a != "" {
+		args = append(args, a)
+		where = append(where, fmt.Sprintf("i.assignee_id = $%d", len(args)))
+	}
+	if q.Get("unassigned") == "1" || q.Get("unassigned") == "true" {
+		where = append(where, "i.assignee_id IS NULL")
+	}
+	for _, lid := range q["label"] {
+		if lid = strings.TrimSpace(lid); lid != "" {
+			args = append(args, lid)
+			where = append(where, fmt.Sprintf("EXISTS (SELECT 1 FROM issue_labels il WHERE il.issue_id = i.id AND il.label_id = $%d)", len(args)))
+		}
 	}
 	whereSQL := strings.Join(where, " AND ")
 
@@ -264,18 +299,41 @@ func (s *Server) handleUpdateIssue(w http.ResponseWriter, r *http.Request) {
 		writeValidation(w, fe)
 		return
 	}
-	// 値が変わった場合のみ updated_at を更新する（タイトル・説明・状態・担当者）。
-	tag, err := s.db.Exec(r.Context(), `
-		UPDATE issues SET
-		  title=$3, description=$4, status=$5, assignee_id=$6,
-		  updated_at = CASE WHEN (title, description, status, assignee_id) IS DISTINCT FROM ($3::text, $4::text, $5::text, $6::text) THEN now() ELSE updated_at END
-		WHERE project_id=$1 AND id=$2`, pid, iid, v.Title, v.Description, v.Status, v.AssigneeID)
+	// 更新と状態変更履歴の記録は同一トランザクションで行う。
+	tx, err := s.db.Begin(r.Context())
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		notFound(w)
+	defer tx.Rollback(r.Context())
+	var oldStatus string
+	if err := tx.QueryRow(r.Context(), `SELECT status FROM issues WHERE project_id=$1 AND id=$2 FOR UPDATE`, pid, iid).Scan(&oldStatus); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			notFound(w)
+			return
+		}
+		serverError(w, err)
+		return
+	}
+	// 値が変わった場合のみ updated_at を更新する（タイトル・説明・状態・担当者）。
+	if _, err := tx.Exec(r.Context(), `
+		UPDATE issues SET
+		  title=$3, description=$4, status=$5, assignee_id=$6,
+		  updated_at = CASE WHEN (title, description, status, assignee_id) IS DISTINCT FROM ($3::text, $4::text, $5::text, $6::text) THEN now() ELSE updated_at END
+		WHERE project_id=$1 AND id=$2`, pid, iid, v.Title, v.Description, v.Status, v.AssigneeID); err != nil {
+		serverError(w, err)
+		return
+	}
+	// 状態が実際に変わった場合のみ履歴を残す（同一状態への更新では作らない）。
+	if oldStatus != v.Status {
+		if _, err := tx.Exec(r.Context(), `INSERT INTO issue_status_history (id, issue_id, from_status, to_status, changed_by) VALUES ($1,$2,$3,$4,$5)`,
+			newID("hst"), iid, oldStatus, v.Status, userFrom(r).ID); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		serverError(w, err)
 		return
 	}
 	it, err := s.loadIssue(r, pid, iid)

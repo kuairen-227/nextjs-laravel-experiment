@@ -102,8 +102,27 @@ func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := newID("cmt")
-	// コメント投稿ではIssueの更新日時を更新しない。
-	if _, err := s.db.Exec(r.Context(), `INSERT INTO comments (id, issue_id, author_id, body) VALUES ($1,$2,$3,$4)`, id, iid, userFrom(r).ID, body); err != nil {
+	// コメント投稿ではIssueの更新日時を更新しない。コメントと通知は同一トランザクションで作成する。
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	if _, err := tx.Exec(r.Context(), `INSERT INTO comments (id, issue_id, author_id, body) VALUES ($1,$2,$3,$4)`, id, iid, userFrom(r).ID, body); err != nil {
+		serverError(w, err)
+		return
+	}
+	// 担当者がいて、かつ投稿者本人でなければ、担当者宛てに通知を1件作る。
+	if _, err := tx.Exec(r.Context(), `
+		INSERT INTO notifications (id, recipient_id, kind, issue_id, comment_id)
+		SELECT $1, i.assignee_id, 'comment', i.id, $2 FROM issues i
+		WHERE i.id = $3 AND i.assignee_id IS NOT NULL AND i.assignee_id <> $4`,
+		newID("ntf"), id, iid, userFrom(r).ID); err != nil {
+		serverError(w, err)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		serverError(w, err)
 		return
 	}

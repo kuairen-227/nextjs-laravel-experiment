@@ -29,3 +29,7 @@ button:disabled { opacity:.6; cursor:not-allowed; }
 .confirm { border:1px solid #f1b5ae; background:#fff7f6; border-radius:8px; padding:12px; margin:12px 0; }
 pre.desc { white-space: pre-wrap; word-break: break-word; font: inherit; margin:0; }
 .comment { border-top:1px solid var(--line); padding:8px 0; }
+.chip { display:inline-flex; align-items:center; gap:4px; padding:0 8px; border:1px solid var(--line); border-radius:999px; font-size:.8rem; background:#fff; }
+.chip .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.unread { font-weight:600; }
+.history li { padding:4px 0; border-top:1px solid var(--line); }
