@@ -1,0 +1,62 @@
+# decisions.md（Next.js Go）
+
+## 事前確認の記録（親セッション実施・計測対象外）
+
+- 事前確認は成功。Next.js 16.5.0（npm `latest`）で `next.config` の `experimental: { goRoutes: true }` を有効にし、`app/api/hello/route.go`（`package route`、`func GET(w http.ResponseWriter, r *http.Request)`）を置いて `next build` 約17秒（Go 1.27.4でも成功）、`next start` で route.go が JSON を返し、Reactページも表示された。2026-12-06T11:52:31Z〜11:53:18Z（Go 1.24.7）、12:46:47Z〜12:47:15Z（Go 1.27.4、`GOTOOLCHAIN=go1.27.4`）。依存解決: react 19.3.1、typescript 7.0.2。
+- 制約: `next start --experimental-new-server` は16.5.0にSwitchyardバイナリが無く起動できない。通常の `next start` でroute.goは動作する。ブログ記載の通り、Goは1.24以上が必要。
+- PostgreSQL 16はアプリからの接続確認が未実施（事前確認ではNext.jsのGo routeのみ確認）。DB接続はあなたが実装時に検証する。
+- 事前確認（親が実施、計測対象外・実装時間に含めない）: 使い捨て環境で実施。生成物は実装へ持ち込んでいない。PostgreSQL 16: `mirror.gcr.io/library/postgres:16`、PostgreSQL 16.16、digest `sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a`（docker.ioは429のためmirror.gcr.io経由。条件差として記録済み）。
+- OS: Ubuntu 24.04、Linux 6.18、4 CPU、16GB。Node.js 22.23.5 / npm 10.9.9、Docker 29.9.3、Playwright 1.63.0、Chromium: Google Chrome for Testing 158.0.8127.88。
+- Next.jsのGoルートは公式発表時点でexperimental。Goは他の2構成と揃えて1.27.4（`GOTOOLCHAIN=go1.27.4`）を使う。
+
+## 使用バージョン
+
+| 項目 | 版 |
+|---|---|
+| Next.js | 16.5.0（固定、`package.json` / `package-lock.json`） |
+| React / React DOM | 19.3.1 |
+| TypeScript | 5.9.3（create-next-appの既定。`^5`） |
+| Node.js / npm | 22.23.5 / 10.9.9 |
+| Go | 1.27.4（`GOTOOLCHAIN=go1.27.4`、`go.mod` は `go 1.26.0` ※x/crypto要求） |
+| pgx | github.com/jackc/pgx/v5 v5.13.0（`go.sum`） |
+| bcrypt | golang.org/x/crypto v0.60.0 |
+| PostgreSQL | 16.16（`mirror.gcr.io/library/postgres:16` digest `sha256:ce811508…dc37a`） |
+
+## 生成手順
+
+1. `npx create-next-app@16.5.0 nextjs-go-tmp --ts --app --no-tailwind --no-eslint --no-src-dir --import-alias "@/*" --use-npm --no-turbopack --yes` を `apps/` で実行し、中身を `apps/nextjs-go/` へ移動（約13秒）。
+2. 生成された `next.config.ts` の `cacheComponents` / `partialPrefetching` は削除し、`experimental.goRoutes: true` を有効化。`next/font/google`（ビルド時にネットワーク取得が必要）とサンプルページは削除。
+3. `go mod init issuetracker` 相当の `go.mod` を `apps/nextjs-go/` 直下に作成（ドキュメントの「Goモジュールは1つ」の条件）。
+
+## 設計判断
+
+### アーキテクチャ: Goルートに業務ロジックを集約、TypeScriptはUIのみ
+- 認証・認可・検証・データアクセス・DBトランザクションは**すべてGoの `route.go`**（`app/api/**/route.go`）経由。TypeScriptの `route.ts` や Server Actions は使っていない（0件）。
+- React側は `'use client'` のクライアントコンポーネントが `/api/*`（Goルート）を `fetch` する。TypeScriptの範囲は画面描画・フォーム状態・日付のJST整形のみ。
+- 理由: Go route は React描画やServer Actionsと同居できず（公式ドキュメント: "Server Actions, and React execution are unsupported for Go routes"）、GoからTS側のデータ層を呼ぶ手段もない。データ層を1か所（Go）に置くのが最も単純で、認可の抜けが起きにくい。
+- `route.go` は薄いアダプタ（`app.XXX(w, r)` を呼ぶだけ）。実処理は `internal/app/`（Goモジュール内の共有パッケージ。ドキュメントが許容する `<module>/internal/...` インポート）。本番では全Goルートが1プロセスで動くため、DB接続プールは `sync.Once` で1回だけ生成して全ルートで共有する。
+- Goルートを独立サービスに分割していない（`next start` が1つのGo実行ファイルを内部起動する公式の仕組みのみ）。
+
+### 認証・セッション
+- メール+パスワード。パスワードは SHA-256 → base64 で前処理した上で bcrypt（コスト10）。bcryptの72バイト制限を超える最大128文字のパスワードも全体を使うため。ログイン失敗はメール登録有無を明かさない共通メッセージ、未登録メールでもダミーハッシュ比較でタイミング差を抑制。
+- セッションはDB保存（`sessions`、トークンはSHA-256ハッシュで保存）、Cookie `session`（HttpOnly, SameSite=Lax, Path=/, 14日）。Go側 `http.SetCookie` で設定（Next.jsのプロキシ層経由でブラウザへ届くことを確認）。
+- CSRF: 状態変更リクエストは `X-Requested-With: issue-tracker` ヘッダー必須かつJSON。SameSite=Lax と合わせ、クロスサイトフォームからは送れない。XSSはReactのエスケープ出力（`dangerouslySetInnerHTML` 不使用）。
+- 保護画面はクライアント側で `/api/auth/me` と各APIの401を見て `/?next=…` へ誘導し、ログイン後に元の画面へ戻す。HTMLに保護データは含まれない（データはGo APIが認可して返す）。ページには `Cache-Control: no-store` を付け、`pageshow`(persisted) で再読込して戻る操作（bfcache）でも保護情報を出さない。
+
+### アクセス制御
+- すべてのプロジェクト配下APIは `memberProject()` で「現在ユーザーが参加者か」をSQLで確認。存在しない・非参加は同じ404「見つかりません」。オーナー専用操作は参加者だが非オーナーなら403（UIはオーナー専用入口を出さない）。
+- Issueの取得は常に `project_id` も条件に含める（別プロジェクトのIssue IDを指定しても404）。
+
+### DB
+- 物理スキーマは `db/migrations/NNN_*.sql`（連番SQL）を `scripts/migrate.sh` が `schema_migrations` 管理で適用。ORMは使わず pgx + 生SQL。親削除は `ON DELETE CASCADE` で孤立データを残さない（プロジェクト削除→Issue/メンバーシップ/…、Issue削除→コメント等）。
+- IDは不透明な文字列（fixtureは `project-main`/`issue-001` など仕様の論理IDをそのまま使用）。
+- pgxは `QueryExecModeExec`（prepared statementキャッシュ無し）。`make reset` が `DROP SCHEMA` するため、起動中のアプリが古いプリペアドステートメントで壊れないようにするため。
+- fixture投入は `cmd/seed`（`docs/spec/seed-data.json` を読むGo CLI。サービスではなくワンショットの開発用コマンド）。パスワードはアプリと同じ関数でハッシュ化。
+
+### ビルド環境の制約（公式機能の制約として記録）
+- Next.js（Turbopack）は内部で `GOTOOLCHAIN=local` を使って `go` を実行するため、PATH上のGoが1.24.7だと `go.mod requires go >= 1.26.0` で失敗する。Makefileで `GOTOOLCHAIN=go1.27.4 go env GOROOT` の `bin` をPATH先頭に置いて解決（`TURBOPACK_GO` だけではコンパイルに効かなかった）。
+- ドキュメントの通り、Goルートはビルド時にGo依存のダウンロードをせず、`go.sum` も更新しない（事前に `go mod tidy`/`go get` で取得）。CGO無効のため pgx（純Go）と x/crypto/bcrypt（純Go）を選択。
+- `next build` 後の `go vet ./...` はブラケット付きディレクトリ（`[projectId]`）でimportパス不正になるため、静的検査は `go vet ./internal/... ./cmd/...` に限定。
+
+## 親からの回答
+（なし）
