@@ -42,3 +42,13 @@
 
 - 事前確認時間は実装時間に含めない。3つの子は、それぞれ新しい作業場所で同じ手順を行い、その時間は「依存・環境準備」として分類する。
 - 親セッションのトークン・費用は取得不可（`context_usage` のみ観測可能）。
+
+## 子セッションの起動（並行）
+
+| 構成 | セッションID | 作成時刻(UTC) | ブランチ |
+|---|---|---|---|
+| Laravel Go | `session_01Ad6bKawAzj3FnxpaWzPNtT` | 2026-12-06T12:49:12Z | `exp/laravel-go/run1` |
+| Laravel Rust | `session_01Ad6bKa35fqS5ZpgXVLWUKU` | 2026-12-06T12:49:14Z | `exp/laravel-rust/run1` |
+| Next.js Go | `session_01Ad6bKYzvfdLHY7a5xg3yZV` | 2026-12-06T12:49:17Z | `exp/nextjs-go/run1` |
+
+モデル `claude-sonnet-5-5`・effort `medium` を3つとも明示指定。同一main SHA（`3ea189b…`）。実行方式は並行。重なり時間は完了時に実測して記録する。親から子へ渡した起動メッセージは、親ブランチ上のプロンプトを取得してSHA-256検証させる内容（構成名・SHA以外は同一）。
