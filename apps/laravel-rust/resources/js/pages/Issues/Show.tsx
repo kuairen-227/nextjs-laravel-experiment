@@ -107,7 +107,7 @@ export default function Show({ project, issue, comments, status_changes, labels 
                         </li>
                     ))}
                 </ul>
-                <Form action={`${base}/comments`} method="post" resetOnSuccess className="space-y-3 rounded border border-slate-200 bg-white p-4">
+                <Form noValidate action={`${base}/comments`} method="post" resetOnSuccess className="space-y-3 rounded border border-slate-200 bg-white p-4">
                     {({ errors, processing }) => (
                         <>
                             <FormError errors={errors} />

@@ -12,7 +12,7 @@ export default function IssueForm({ project, issue, members }: { project: Projec
         <App>
             <h1 className="text-2xl font-semibold">{editing ? 'Issueを編集' : 'Issueを作成'}</h1>
             <p className="text-sm text-slate-600">プロジェクト: {project.name}</p>
-            <Form
+            <Form noValidate
                 action={editing ? `${base}/${issue.id}` : base}
                 method={editing ? 'put' : 'post'}
                 className="space-y-4 rounded border border-slate-200 bg-white p-5"

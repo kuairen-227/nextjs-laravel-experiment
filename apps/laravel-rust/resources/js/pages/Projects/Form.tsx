@@ -10,7 +10,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
     return (
         <App>
             <h1 className="text-2xl font-semibold">{editing ? 'プロジェクトを編集' : 'プロジェクトを作成'}</h1>
-            <Form
+            <Form noValidate
                 action={editing ? `/projects/${project.id}` : '/projects'}
                 method={editing ? 'put' : 'post'}
                 className="space-y-4 rounded border border-slate-200 bg-white p-5"

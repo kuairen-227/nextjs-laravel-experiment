@@ -31,7 +31,7 @@ export default function Labels({ project, labels, palette }: { project: Project;
                 {labels.length === 0 && <li className="text-sm text-slate-600">ラベルはまだありません。</li>}
             </ul>
 
-            <Form action={`/projects/${project.id}/labels`} method="post" resetOnSuccess className="space-y-3 rounded border border-slate-200 bg-white p-4">
+            <Form noValidate action={`/projects/${project.id}/labels`} method="post" resetOnSuccess className="space-y-3 rounded border border-slate-200 bg-white p-4">
                 {({ errors, processing }) => (
                     <>
                         <FormError errors={errors} />
