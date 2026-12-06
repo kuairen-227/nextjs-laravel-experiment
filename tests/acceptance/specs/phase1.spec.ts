@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openRegistration, openProject, openIssue, password, signIn, signOut } from "./support.js";
+import { choose, openRegistration, openProject, openIssue, password, signIn, signOut } from "./support.js";
 
 test("Phase 1: registration, project and issue workflow, and project isolation", async ({ page }) => {
   const suffix = Date.now();
@@ -27,16 +27,16 @@ test("Phase 1: registration, project and issue workflow, and project isolation",
   await expect(page.getByTestId("form-error")).toBeVisible();
   await page.getByTestId("issue-title").fill(issueTitle);
   await page.getByTestId("issue-description").fill("Create, update, reopen, and delete");
-  await page.getByTestId("issue-status").selectOption("Open");
+  await choose(page, "issue-status", "Open");
   await page.getByTestId("issue-save").click();
   await openIssue(page, issueTitle);
   const issueUrl = page.url();
 
   await page.getByTestId("issue-edit").click();
-  await page.getByTestId("issue-status").selectOption("Closed");
+  await choose(page, "issue-status", "Closed");
   await page.getByTestId("issue-save").click();
   await page.getByTestId("issue-edit").click();
-  await page.getByTestId("issue-status").selectOption("Open");
+  await choose(page, "issue-status", "Open");
   await page.getByTestId("issue-save").click();
 
   await signOut(page);
@@ -50,12 +50,14 @@ test("Phase 1: registration, project and issue workflow, and project isolation",
   await openIssue(page, issueTitle);
   await page.getByTestId("issue-delete").click();
   await page.getByTestId("issue-delete-cancel").click();
+  await page.goto(projectUrl);
   await expect(page.getByTestId("issue-item").filter({ hasText: issueTitle })).toBeVisible();
+  await openIssue(page, issueTitle);
   await page.getByTestId("issue-delete").click();
   await page.getByTestId("issue-delete-confirm").click();
+  await page.goto(projectUrl);
   await expect(page.getByTestId("issue-item").filter({ hasText: issueTitle })).toHaveCount(0);
 
-  await page.goto(projectUrl);
   await page.getByTestId("project-delete").click();
   await page.getByTestId("project-delete-cancel").click();
   await expect(page.getByTestId("project-list")).toContainText(projectName);
