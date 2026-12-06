@@ -1,0 +1,46 @@
+# 技術選定（Next.js + Go 構成）
+
+## 構成概要
+- ブラウザ → **Next.js (8301)** → `/api/*` を rewrites で **Go バックエンド (8302, 127.0.0.1のみ)** へ転送 → **PostgreSQL 16 (15301)**。
+- ブラウザからは Next.js の同一オリジンだけを見る（CORS不要、Cookieは同一オリジン）。バックエンドは 127.0.0.1 にのみバインドし、直接到達させない。
+- 画面は Next.js App Router のクライアントコンポーネントが `/api` を叩いて描画する。URL・APIは本構成の標準に従い、共通仕様で固定しない。
+
+## 採用バージョンと理由
+| 領域 | 採用 | 候補 | 理由 |
+|---|---|---|---|
+| Next.js | 16.5.0 (App Router, TypeScript) / React 19.3.1 | Pages Router | 現行最新安定版。16系では middleware が `proxy.ts` に改名されており、それに従った。 |
+| Go | 1.24.7（環境同梱） | — | `go.mod` は `go 1.24.0`。`GOTOOLCHAIN=local` で自動ダウンロードを禁止（`go get` が新しい toolchain を要求するため固定）。 |
+| HTTPルーティング | 標準 `net/http` ServeMux（Go 1.22+ のメソッド・パスパターン） | chi, gin, echo | `GET /api/projects/{pid}` 形式で足りる。外部依存を増やさず、小さく保てる。 |
+| DBドライバ | `jackc/pgx/v5` (v5.7.6) + `pgxpool` | database/sql+lib/pq, GORM, sqlc | 素のSQLで業務ルール（更新日時の条件付き更新、境界チェック）を明示できる。ORMは使わない。 |
+| マイグレーション | 自前（`embed` したSQLを番号順に適用、`schema_migrations` で管理） | golang-migrate, goose | 依存追加を避けた最小実装。Phaseごとに SQL ファイルを追加する運用にした。 |
+| パスワード | `golang.org/x/crypto/bcrypt` (v0.38.0) | argon2id | 標準的で十分。一方向ハッシュ。 |
+| 認証/セッション | サーバーサイドセッション（ランダム32byteトークンのSHA-256のみDB保存）、HttpOnly + SameSite=Lax Cookie | JWT, NextAuth/Auth.js | ログアウトで即時失効できる。Go側で完結。Auth.js は分離構成では二重管理になるため不採用。 |
+| CSRF | 状態変更APIに独自ヘッダー `X-Requested-With: issue-tracker` を要求 + SameSite=Lax | トークン方式 | 独自ヘッダーはCORSプリフライト無しに他オリジンから付けられず、Go側はCORSを許可しない。 |
+| XSS | Reactの出力エスケープ、説明・コメントは `<pre>` + テキストノードのみ（`dangerouslySetInnerHTML` 不使用）、`X-Content-Type-Options`/`X-Frame-Options` | CSP | CSPはNext.jsのインラインスクリプトにnonceが必要で本実験の範囲を超えるため見送り。 |
+| データ取得 | 自作の小さな `useApi` フック（fetch） | SWR, TanStack Query | 画面数が少なく、キャッシュ共有が不要。依存を増やさない。 |
+| スタイル | プレーンCSS（`globals.css`） | Tailwind | レスポンシブ対応は比較対象外。依存を減らす。 |
+| E2E | Playwright ライブラリ（グローバル導入済み 1.63）+ `node:test` | @playwright/test | 環境のChromiumは導入済みPlaywrightに対応。`@playwright/test` を入れると版違いでブラウザが見つからないため、ライブラリ直接利用にした。 |
+| サーバーテスト | Go標準 `testing` + `httptest`、専用DB `ng_test` | testcontainers | docker-composeのPostgreSQLをそのまま使う。 |
+| DB配置 | docker-compose（project名 `ng`、`postgres:16`、ホスト15301）。Go/Next はホストプロセスとして起動 | 全コンテナ化 | イメージ取得の制約（下記）と起動の単純さのため。 |
+
+## 設計判断
+- **ID**: 文字列ID。共通seedの論理ID（`project-main`, `issue-001` 等）をそのまま主キーにし、画面の `data-id` にも出す。新規作成分は `prj_<hex>` などのランダムID。
+- **非参加者・不存在は同一の404**: プロジェクトの参加確認を先に行い、Issueは `project_id` と組で検索するため、他プロジェクトのIssue IDを指定しても404。画面側も同じ `not-found` 表示。
+- **オーナー判定**: `project_memberships` に役割 `Owner` を持たせ、部分一意インデックスで「1プロジェクト1オーナー」をDBで保証。`projects.owner_id` も保持。
+- **Issue更新日時**: `UPDATE ... SET updated_at = CASE WHEN (title,description,status) IS DISTINCT FROM (...) THEN now() ELSE updated_at END` で、実際に値が変わったときだけ更新。
+- **削除**: すべて外部キーの `ON DELETE CASCADE` で孤立データを残さない（プロジェクト削除→Issue等）。
+- **ログアウト後の戻る**: `Cache-Control: no-store`（bfcache抑止）、`AuthGate` が `/api/auth/me` の確認前は保護コンテンツを描画しない、`pageshow(persisted)` で再確認。さらに `proxy.ts` がセッションCookieなしの保護ページアクセスをログインへリダイレクト（`next` パラメータ付き、同一オリジンの絶対パスのみ許可）。
+- **フォーム**: `noValidate`、`maxlength` なし（ブラウザ標準の検証で止まらず、サーバー検証メッセージを `form-error` に出すため）。
+- **日時**: DBは `timestamptz`（UTC）、APIはRFC3339(UTC)、画面でJSTに整形して `YYYY-MM-DD HH:mm`。
+- **seedの更新日時**: Issue配列の順に1分ずつ新しくする（番号が大きいほど新しい）。
+
+## UI契約の解釈（`data-testid`）
+- `project-create` / `issue-create`: フォームを開くボタン。`project-save` / `issue-save` が送信。
+- `project-edit`: 編集画面へのリンク（プロジェクト詳細にある）。`project-delete` はプロジェクト詳細と編集画面の両方に置き（同一画面に重複なし）、削除確認はインライン表示（`-confirm` / `-cancel`）。
+- `issue-edit`: Issue詳細で編集フォームを開く。`issue-delete` も詳細画面。
+- `issue-status`: `<select>` (`Open` / `Closed`)。
+- 一覧要素 `*-item` に `data-id` を付与。
+
+## 環境上の事実
+- Docker Hub は `429 Too Many Requests`（レート制限）で `postgres:16` を取得できなかった。`mirror.gcr.io/library/postgres:16`（同一イメージ）を取得して `docker tag ... postgres:16` した。`docker-compose.yml` は `postgres:16` を参照する。評価環境が Docker Hub に到達できれば追加作業不要。
+- Go の `go get` は最新の依存に合わせて go.mod を 1.26 に引き上げ、toolchain の自動取得を試みた。`GOTOOLCHAIN=local` と依存バージョンの固定（x/crypto v0.38.0, pgx v5.7.6）で回避した。
