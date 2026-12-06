@@ -31,7 +31,7 @@ export default function Form({ project, members, issue }: Props) {
             </Link>
             <h1 className="my-3 text-2xl font-bold">{issue ? 'Issue編集' : 'Issue作成'}</h1>
             <FormError errors={form.errors} />
-            <form onSubmit={submit} className="flex max-w-xl flex-col gap-3">
+            <form noValidate onSubmit={submit} className="flex max-w-xl flex-col gap-3">
                 <label>
                     タイトル
                     <input

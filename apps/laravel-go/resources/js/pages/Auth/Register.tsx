@@ -14,7 +14,7 @@ export default function Register() {
         <Layout>
             <h1 className="mb-4 text-2xl font-bold">新規登録</h1>
             <FormError errors={form.errors} />
-            <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
+            <form noValidate onSubmit={submit} className="flex max-w-sm flex-col gap-3">
                 <label>
                     名前
                     <input

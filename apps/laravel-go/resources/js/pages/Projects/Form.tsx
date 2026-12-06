@@ -17,7 +17,7 @@ export default function Form({ project }: Props) {
         <Layout>
             <h1 className="mb-4 text-2xl font-bold">{project ? 'プロジェクト編集' : 'プロジェクト作成'}</h1>
             <FormError errors={form.errors} />
-            <form onSubmit={submit} className="flex max-w-lg flex-col gap-3">
+            <form noValidate onSubmit={submit} className="flex max-w-lg flex-col gap-3">
                 <label>
                     プロジェクト名
                     <input
